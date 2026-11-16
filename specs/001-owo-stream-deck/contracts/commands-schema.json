@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "OwOStreamDeckConfiguration",
+  "type": "object",
+  "required": ["groups"],
+  "properties": {
+    "app_title": {
+      "type": "string",
+      "default": "OwO Stream Deck"
+    },
+    "discord_process_name": {
+      "type": "string",
+      "default": "Discord"
+    },
+    "groups": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "title", "display_order", "commands"],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "display_order": {
+            "type": "integer"
+          },
+          "commands": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["id", "label", "cooldown_seconds"],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "command_text": {
+                  "type": "string"
+                },
+                "cooldown_seconds": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "is_primary": {
+                  "type": "boolean",
+                  "default": false
+                },
+                "sequence": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": ["command_text", "delay_after_ms"],
+                    "properties": {
+                      "command_text": {
+                        "type": "string"
+                      },
+                      "delay_after_ms": {
+                        "type": "integer",
+                        "minimum": 0
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "OwOTeamConfiguration",
+  "type": "object",
+  "required": ["presets"],
+  "properties": {
+    "active_preset_id": {
+      "type": "string"
+    },
+    "presets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "name", "slots"],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "slots": {
+            "type": "array",
+            "minItems": 3,
+            "maxItems": 3,
+            "items": {
+              "type": "object",
+              "required": ["slot_number", "role", "animal_name"],
+              "properties": {
+                "slot_number": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 3
+                },
+                "role": {
+                  "type": "string",
+                  "enum": ["Tanker", "Damage", "Support"]
+                },
+                "animal_name": {
+                  "type": "string"
+                },
+                "weapon_id": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

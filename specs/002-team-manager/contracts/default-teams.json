@@ -1,0 +1,29 @@
+{
+  "active_preset_id": "default_team",
+  "presets": [
+    {
+      "id": "default_team",
+      "name": "Team Mặc Định",
+      "slots": [
+        {
+          "slot_number": 1,
+          "role": "Tanker",
+          "animal_name": "cow",
+          "weapon_id": ""
+        },
+        {
+          "slot_number": 2,
+          "role": "Damage",
+          "animal_name": "wolf",
+          "weapon_id": ""
+        },
+        {
+          "slot_number": 3,
+          "role": "Support",
+          "animal_name": "cat",
+          "weapon_id": ""
+        }
+      ]
+    }
+  ]
+}
