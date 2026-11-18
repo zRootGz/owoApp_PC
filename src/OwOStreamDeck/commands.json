@@ -111,7 +111,6 @@
           "id": "sell_all",
           "label": "Sell All",
           "command_text": "owosell all",
-          "preCheckCommand": "owozoo",
           "cooldown_seconds": 5,
           "is_primary": false
         },
@@ -119,7 +118,6 @@
           "id": "sacrifice_all",
           "label": "Sacrifice All",
           "command_text": "owosac all",
-          "preCheckCommand": "owozoo",
           "cooldown_seconds": 5,
           "is_primary": false
         },
@@ -127,7 +125,6 @@
           "id": "open_lootbox",
           "label": "Open Lootbox",
           "command_text": "owolb all",
-          "preCheckCommand": "owoinv",
           "cooldown_seconds": 5,
           "is_primary": false
         },
@@ -135,8 +132,112 @@
           "id": "open_weapon_crate",
           "label": "Open Weapon Crate",
           "command_text": "owowc all",
-          "preCheckCommand": "owoinv",
           "cooldown_seconds": 5,
+          "is_primary": false
+        }
+      ]
+    },
+    {
+      "id": "huntbot",
+      "title": "🤖 Huntbot (Autohunt)",
+      "display_order": 4,
+      "commands": [
+        {
+          "id": "hb_check",
+          "label": "Check Huntbot",
+          "command_text": "owohb",
+          "cooldown_seconds": 5,
+          "is_primary": false
+        },
+        {
+          "id": "hb_claim",
+          "label": "Claim Huntbot",
+          "command_text": "owohb claim",
+          "cooldown_seconds": 5,
+          "is_primary": true
+        },
+        {
+          "id": "hb_start",
+          "label": "Start Huntbot (1000)",
+          "command_text": "owohb 1000",
+          "cooldown_seconds": 10,
+          "is_primary": true
+        },
+        {
+          "id": "hb_up_eff",
+          "label": "Up Efficiency",
+          "command_text": "owohb upgrade eff 100",
+          "cooldown_seconds": 3,
+          "is_primary": false
+        },
+        {
+          "id": "hb_up_dur",
+          "label": "Up Duration",
+          "command_text": "owohb upgrade dur 100",
+          "cooldown_seconds": 3,
+          "is_primary": false
+        },
+        {
+          "id": "hb_up_gain",
+          "label": "Up Gain",
+          "command_text": "owohb upgrade gain 100",
+          "cooldown_seconds": 3,
+          "is_primary": false
+        }
+      ]
+    },
+    {
+      "id": "minigames",
+      "title": "🎲 Minigames",
+      "display_order": 5,
+      "commands": [
+        {
+          "id": "mg_mines",
+          "label": "Mines (100)",
+          "command_text": "owomines 100",
+          "cooldown_seconds": 15,
+          "is_primary": false
+        },
+        {
+          "id": "mg_highlow",
+          "label": "Highlow (100)",
+          "command_text": "owohl 100",
+          "cooldown_seconds": 15,
+          "is_primary": false
+        },
+        {
+          "id": "mg_snail",
+          "label": "Đua Ốc Sên (100)",
+          "command_text": "owosr 100",
+          "cooldown_seconds": 15,
+          "is_primary": false
+        },
+        {
+          "id": "mg_coinflip",
+          "label": "Coinflip (100)",
+          "command_text": "owocf 100",
+          "cooldown_seconds": 15,
+          "is_primary": false
+        },
+        {
+          "id": "mg_slots",
+          "label": "Slots (100)",
+          "command_text": "owos 100",
+          "cooldown_seconds": 15,
+          "is_primary": false
+        },
+        {
+          "id": "mg_blackjack",
+          "label": "Blackjack (100)",
+          "command_text": "owobj 100",
+          "cooldown_seconds": 15,
+          "is_primary": false
+        },
+        {
+          "id": "mg_lottery",
+          "label": "Lottery (100)",
+          "command_text": "owolottery 100",
+          "cooldown_seconds": 15,
           "is_primary": false
         }
       ]

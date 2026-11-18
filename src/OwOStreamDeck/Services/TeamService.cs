@@ -155,9 +155,47 @@ public class TeamService
         return steps;
     }
 
-    public static List<DeployStep> BuildClearTeamQueue(List<TeamSlot> slots)
+    public static List<DeployStep> BuildClearTeamQueue(List<TeamSlot> slots, ActiveTeamConfig? activeTeam = null)
     {
         var steps = new List<DeployStep>();
+
+        // Prioritize non-empty animals from ActiveTeamConfig when available (US4)
+        if (activeTeam != null &&
+            (!string.IsNullOrWhiteSpace(activeTeam.Slot1?.AnimalName) ||
+             !string.IsNullOrWhiteSpace(activeTeam.Slot2?.AnimalName) ||
+             !string.IsNullOrWhiteSpace(activeTeam.Slot3?.AnimalName)))
+        {
+            if (!string.IsNullOrWhiteSpace(activeTeam.Slot1?.AnimalName))
+            {
+                string a1 = SanitizeAnimalName(activeTeam.Slot1.AnimalName);
+                if (!string.IsNullOrEmpty(a1))
+                {
+                    steps.Add(new DeployStep($"owo team remove {a1}", $"Gỡ thú Slot 1: {a1}"));
+                }
+            }
+            if (!string.IsNullOrWhiteSpace(activeTeam.Slot2?.AnimalName))
+            {
+                string a2 = SanitizeAnimalName(activeTeam.Slot2.AnimalName);
+                if (!string.IsNullOrEmpty(a2))
+                {
+                    steps.Add(new DeployStep($"owo team remove {a2}", $"Gỡ thú Slot 2: {a2}"));
+                }
+            }
+            if (!string.IsNullOrWhiteSpace(activeTeam.Slot3?.AnimalName))
+            {
+                string a3 = SanitizeAnimalName(activeTeam.Slot3.AnimalName);
+                if (!string.IsNullOrEmpty(a3))
+                {
+                    steps.Add(new DeployStep($"owo team remove {a3}", $"Gỡ thú Slot 3: {a3}"));
+                }
+            }
+
+            if (steps.Count > 0)
+            {
+                return steps;
+            }
+        }
+
         var orderedSlots = slots.OrderBy(s => s.SlotNumber).ToList();
 
         // Remove animals sequentially: owo team remove <animal>
@@ -177,7 +215,8 @@ public class TeamService
         List<DeployStep> steps,
         IntPtr discordHwnd,
         Action<int, int, string> onProgress,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        int delayMs = 2500)
     {
         if (steps == null || steps.Count == 0)
             return false;
@@ -194,12 +233,12 @@ public class TeamService
             if (!sent)
                 return false;
 
-            // Safe delay of 5.0 seconds (5000ms) between commands to comply with OwO anti-flood limits
+            // Safe delay (default 2500ms / 2.5s) between commands to comply with OwO anti-flood limits
             if (i < steps.Count - 1)
             {
                 try
                 {
-                    await Task.Delay(5000, cancellationToken);
+                    await Task.Delay(delayMs, cancellationToken);
                 }
                 catch (OperationCanceledException)
                 {

@@ -38,6 +38,7 @@ public class InventoryService
     private InventoryData _cachedData;
 
     public event Action? InventoryChanged;
+    public event Action<ActiveTeamConfig>? ActiveTeamSynced;
 
     public InventoryService()
     {
@@ -55,13 +56,52 @@ public class InventoryService
         }
     }
 
+    public ActiveTeamConfig? GetActiveTeam()
+    {
+        lock (_fileLock)
+        {
+            return _cachedData.ActiveTeam;
+        }
+    }
+
+    public void SetActiveTeam(ActiveTeamConfig? team)
+    {
+        lock (_fileLock)
+        {
+            _cachedData.ActiveTeam = team;
+            SaveInventoryInternal(_cachedData);
+        }
+        InventoryChanged?.Invoke();
+        if (team != null)
+        {
+            ActiveTeamSynced?.Invoke(team);
+        }
+    }
+
+    public void ClearActiveTeamSlot(int slotNumber)
+    {
+        lock (_fileLock)
+        {
+            if (_cachedData.ActiveTeam == null) return;
+            switch (slotNumber)
+            {
+                case 1: _cachedData.ActiveTeam.Slot1 = null; break;
+                case 2: _cachedData.ActiveTeam.Slot2 = null; break;
+                case 3: _cachedData.ActiveTeam.Slot3 = null; break;
+            }
+            SaveInventoryInternal(_cachedData);
+        }
+        InventoryChanged?.Invoke();
+    }
+
     public List<PetItem> GetPets()
     {
         lock (_fileLock)
         {
             return _cachedData.Pets
-                .Where(p => !WeaponPetBlacklist.Contains(p.Name))
-                .OrderBy(p => p.Name)
+                .Where(p => !WeaponPetBlacklist.Contains(p.Name) && !p.Name.Equals("question", StringComparison.OrdinalIgnoreCase))
+                .OrderByDescending(p => p.RarityRank)
+                .ThenBy(p => p.Name)
                 .ToList();
         }
     }
@@ -134,7 +174,7 @@ public class InventoryService
     }
 
     /// <summary>
-    /// Removes scrap data (#05 - 6, weapon names incorrectly stored as pets, etc.)
+    /// Removes scrap data (#05 - 6, weapon names incorrectly stored as pets, placeholder questions, etc.)
     /// </summary>
     private static bool SanitizeData(InventoryData data)
     {
@@ -159,7 +199,9 @@ public class InventoryService
         // Clean pets
         var validPets = data.Pets.Where(p =>
             !string.IsNullOrWhiteSpace(p.Name) &&
-            !WeaponPetBlacklist.Contains(p.Name)
+            !WeaponPetBlacklist.Contains(p.Name) &&
+            !p.Name.Equals("question", StringComparison.OrdinalIgnoreCase) &&
+            !p.Name.Equals("?")
         ).ToList();
 
         if (validPets.Count != data.Pets.Count)
@@ -176,6 +218,7 @@ public class InventoryService
         return new InventoryData
         {
             LastSync = null,
+            ActiveTeam = null,
             Pets = new List<PetItem>(),
             Weapons = new List<WeaponItem>(),
             Items = new List<InventoryItem>()
@@ -205,8 +248,10 @@ public class InventoryService
     {
         lock (_fileLock)
         {
+            _cachedData.Pets.Clear();
             _cachedData.Weapons.Clear();
             _cachedData.Items.Clear();
+            _cachedData.ActiveTeam = null;
             _cachedData.LastSync = null;
             SaveInventoryInternal(_cachedData);
         }
@@ -214,7 +259,7 @@ public class InventoryService
     }
 
     /// <summary>
-    /// Reads text from the Windows Clipboard and parses OwO zoo/weapon/inventory data.
+    /// Reads text from the Windows Clipboard and parses OwO zoo/weapon/inventory/team data.
     /// </summary>
     public SyncResult ParseAndSyncClipboard()
     {
@@ -253,6 +298,27 @@ public class InventoryService
     /// </summary>
     public SyncResult ParseTextAndSync(string text)
     {
+        DateTime now = DateTime.Now;
+
+        // 1. Try parsing as Team View message (owot / owo team)
+        lock (_fileLock)
+        {
+            if (TryParseTeamOutput(text, now, out var teamConfig, out int teamPetsFound))
+            {
+                InventoryChanged?.Invoke();
+                if (teamConfig != null)
+                {
+                    ActiveTeamSynced?.Invoke(teamConfig);
+                }
+                return new SyncResult
+                {
+                    Success = true,
+                    PetsFound = teamPetsFound,
+                    Message = $"✅ Đã đồng bộ đội hình hiện tại ({teamPetsFound} thú) thành công!"
+                };
+            }
+        }
+
         int petsFound = 0;
         int weaponsFound = 0;
         int itemsFound = 0;
@@ -260,18 +326,18 @@ public class InventoryService
         lock (_fileLock)
         {
             bool hasChanges = false;
-            DateTime now = DateTime.Now;
 
             var excludedWords = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
             {
                 "id", "level", "lvl", "xp", "page", "total", "zoo", "inventory", "team", "weapon", "weapons",
-                "lootbox", "crate", "gem", "ring", "shard", "ticket", "streak", "cash", "cowoncy", "none"
+                "lootbox", "crate", "gem", "ring", "shard", "ticket", "streak", "cash", "cowoncy", "none",
+                "question", "common", "uncommon", "rare", "epic", "mythic", "legendary", "fabled",
+                "patreon", "cpatreon", "hidden", "special"
             };
 
             var seenWeaponIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
             // 1. Primary OwO Weapon Regex with Named Groups:
-            // `(?<id>[A-Z0-9]{4,12})`\s+<:(?<rarity>[a-z]+):\d+>(?:<:[a-z0-9_]+:\d+>)*\s+\*\*(?<name>[^*]+)\*\*\s+(?<quality>[\d.]+%)
             var owoWeaponRegex = new Regex(
                 @"`(?<id>[A-Z0-9]{4,12})`\s+<:(?<rarity>[a-z]+):\d+>(?:<:[a-z0-9_]+:\d+>)*\s+\*\*(?<name>[^*]+)\*\*\s+(?<quality>[\d.]+%)",
                 RegexOptions.IgnoreCase);
@@ -330,42 +396,64 @@ public class InventoryService
                 nonWeaponLines.Add(line);
             }
 
-            string remainingText = string.Join("\n", nonWeaponLines);
-
-            // 2. Parse Zoo with Unicode Superscripts: e.g. :dog:⁵ or <:dog:123>¹²
-            var superscriptRegex = new Regex(
-                @"(?::(?<name>[a-zA-Z0-9_\-]+):|<:(?<name>[a-zA-Z0-9_\-]+):\d+>)\s*(?<count>[⁰¹²³⁴⁵⁶⁷⁸⁹]+)",
-                RegexOptions.IgnoreCase);
-
-            var superMatches = superscriptRegex.Matches(remainingText);
-            foreach (Match m in superMatches)
+            // 2. Parse Zoo lines with Rarity header & animated emoji support
+            foreach (var line in nonWeaponLines)
             {
-                string name = m.Groups["name"].Value.Trim().ToLowerInvariant();
-                int count = ParseSuperscript(m.Groups["count"].Value);
-                if (count > 0 && IsValidPetOrItemName(name, excludedWords))
+                // Detect line rarity header: ^<a?:(?<rarity>[a-z]+):\d+>
+                string? lineRarity = null;
+                var rarityMatch = Regex.Match(line, @"^<a?:(?<rarity>[a-z]+):\d+>", RegexOptions.IgnoreCase);
+                if (rarityMatch.Success)
                 {
-                    UpsertPetOrItem(name, count, now, ref petsFound, ref itemsFound, ref hasChanges);
+                    lineRarity = rarityMatch.Groups["rarity"].Value.ToLowerInvariant();
+                }
+
+                // Match emoji with counts (supports animated emotes <a:name:id>, standard <:name:id>, and native :name:)
+                // Accepts both superscripts ([⁰¹²³⁴⁵⁶⁷⁸⁹]+) and numeric strings (\d+), including 000 and 0!
+                var tokenRegex = new Regex(
+                    @"(?::(?<name>[a-zA-Z0-9_\-]+):|<a?:(?<name>[a-zA-Z0-9_\-]+):\d+>)\s*(?<count>[⁰¹²³⁴⁵⁶⁷⁸⁹]+|\d+)",
+                    RegexOptions.IgnoreCase);
+
+                var tokenMatches = tokenRegex.Matches(line);
+                foreach (Match m in tokenMatches)
+                {
+                    string name = m.Groups["name"].Value.Trim().ToLowerInvariant();
+                    string rawCount = m.Groups["count"].Value;
+                    int count = HasSuperscript(rawCount) ? ParseSuperscript(rawCount) : (int.TryParse(rawCount, out int c) ? c : 0);
+
+                    if (IsValidPetOrItemName(name, excludedWords))
+                    {
+                        UpsertPetOrItem(name, count, lineRarity, now, ref petsFound, ref itemsFound, ref hasChanges);
+                    }
+                }
+
+                // If no emoji tokens were found on this line, try matching plain text name with count: name x5 or name: 5 or name: 000
+                if (tokenMatches.Count == 0)
+                {
+                    // Remove custom Discord emote tags (<a?:name:id>) before matching plain text tokens
+                    string lineWithoutEmotes = Regex.Replace(line, @"<a?:[a-zA-Z0-9_\-]+:\d+>", " ");
+
+                    var altTokenRegex = new Regex(
+                        @"(?:\b(?<name>[a-zA-Z0-9_\-]+)\b)\s*(?:x|:)\s*(?<count>[⁰¹²³⁴⁵⁶⁷⁸⁹]+|\d+)",
+                        RegexOptions.IgnoreCase);
+
+                    var altMatches = altTokenRegex.Matches(lineWithoutEmotes);
+                    foreach (Match m in altMatches)
+                    {
+                        string name = m.Groups["name"].Value.Trim().ToLowerInvariant();
+                        string rawCount = m.Groups["count"].Value;
+                        int count = HasSuperscript(rawCount) ? ParseSuperscript(rawCount) : (int.TryParse(rawCount, out int c) ? c : 0);
+
+                        if (IsValidPetOrItemName(name, excludedWords))
+                        {
+                            UpsertPetOrItem(name, count, lineRarity, now, ref petsFound, ref itemsFound, ref hasChanges);
+                        }
+                    }
                 }
             }
 
-            // 3. Parse Zoo standard count: <:cow:123> cow x5 / cow x5 / cow: 5
-            var zooRegex = new Regex(
-                @"(?:<:(?<name>[a-zA-Z0-9_\-]+):\d+>|:(?<name>[a-zA-Z0-9_\-]+):|(?:\b(?<name>[a-zA-Z0-9_\-]+)\b))\s*(?:x|:)\s*(?<count>\d+)",
-                RegexOptions.IgnoreCase);
-
-            var zooMatches = zooRegex.Matches(remainingText);
-            foreach (Match m in zooMatches)
-            {
-                string name = m.Groups["name"].Value.Trim().ToLowerInvariant();
-                if (int.TryParse(m.Groups["count"].Value, out int count) && IsValidPetOrItemName(name, excludedWords))
-                {
-                    UpsertPetOrItem(name, count, now, ref petsFound, ref itemsFound, ref hasChanges);
-                }
-            }
-
-            // 4. Parse Team: Slot 1: cow / 1. cow / Slot 1 - cow
+            // 3. Fallback Parse Team lines if embedded in generic text: Slot 1: cow / 1. cow / Slot 1 - cow
             var teamRegex = new Regex(@"(?:slot\s*(\d)|(\d)\.|\bteam\b)\s*[:\-\]]?\s*([a-zA-Z0-9_\-]+)", RegexOptions.IgnoreCase);
-            var teamMatches = teamRegex.Matches(remainingText);
+            var teamMatches = teamRegex.Matches(string.Join("\n", nonWeaponLines));
             foreach (Match m in teamMatches)
             {
                 string petName = m.Groups[3].Value.Trim().ToLowerInvariant();
@@ -421,16 +509,140 @@ public class InventoryService
         };
     }
 
+    private bool TryParseTeamOutput(string text, DateTime now, out ActiveTeamConfig? teamConfig, out int teamPetsFound)
+    {
+        teamConfig = null;
+        teamPetsFound = 0;
+
+        bool isTeamHeader = text.Contains("'s team", StringComparison.OrdinalIgnoreCase) ||
+                            text.Contains("'s Team", StringComparison.OrdinalIgnoreCase) ||
+                            text.Contains("Team Filters", StringComparison.OrdinalIgnoreCase);
+
+        var team = new ActiveTeamConfig { LastUpdated = now };
+        var lines = text.Split(new[] { "\r\n", "\r", "\n" }, StringSplitOptions.RemoveEmptyEntries);
+
+        // 1. Check for realistic multi-line format: [1] snowman \n Lvl 18 ... 39%G59KWX 54.2%
+        var bracketSlotRegex = new Regex(@"^\s*\[(?<slot>[1-3])\]\s*(?:<[^>]+>\s*)?(?<pet>[a-zA-Z0-9_\-]+)", RegexOptions.IgnoreCase);
+        var weaponRegex = new Regex(@"(?:(?<weaponId>[A-Z0-9]{6})\s+[\d.]+%|`(?<weaponId>[A-Z0-9]{4,12})`|\[(?<weaponId>[A-Z0-9]{4,12})\])", RegexOptions.IgnoreCase);
+
+        for (int i = 0; i < lines.Length; i++)
+        {
+            var bm = bracketSlotRegex.Match(lines[i]);
+            if (bm.Success)
+            {
+                int slotNum = int.Parse(bm.Groups["slot"].Value);
+                string animalName = bm.Groups["pet"].Value.Trim().ToLowerInvariant();
+                string? weaponId = null;
+
+                if (i + 1 < lines.Length && !bracketSlotRegex.IsMatch(lines[i + 1]))
+                {
+                    var weaponMatches = weaponRegex.Matches(lines[i + 1]);
+                    foreach (Match wm in weaponMatches)
+                    {
+                        if (wm.Success && wm.Groups["weaponId"].Success)
+                        {
+                            string candidate = wm.Groups["weaponId"].Value.Trim().ToUpperInvariant();
+                            if (!candidate.Equals("WEAPON", StringComparison.OrdinalIgnoreCase))
+                            {
+                                weaponId = candidate;
+                                break;
+                            }
+                        }
+                    }
+                }
+
+                if (!string.IsNullOrWhiteSpace(animalName) && animalName.Length >= 2)
+                {
+                    ApplySlot(team, slotNum, animalName, weaponId, now);
+                    teamPetsFound++;
+                }
+            }
+        }
+
+        // 2. Fallback to single-line format: 1. <:rarity:id> **name** weapon
+        if (teamPetsFound == 0)
+        {
+            var slotRegex = new Regex(
+                @"^\s*(?<slot>[1-3])\.\s*(?:<a?:[a-zA-Z0-9_\-]+:\d+>|:[a-zA-Z0-9_\-]+:)?\s*\*\*(?<name>[^*]+)\*\*(?:[ \t]+.*?(?:`(?<weapon>[A-Z0-9]{4,12})`|\[(?<weapon>[A-Z0-9]{4,12})\]))?",
+                RegexOptions.IgnoreCase);
+
+            foreach (var line in lines)
+            {
+                var match = slotRegex.Match(line);
+                if (match.Success)
+                {
+                    int slotNum = int.Parse(match.Groups["slot"].Value);
+                    string animalName = match.Groups["name"].Value.Trim().ToLowerInvariant();
+                    string? weaponId = match.Groups["weapon"].Success ? match.Groups["weapon"].Value.Trim().ToUpperInvariant() : null;
+
+                    if (!string.IsNullOrWhiteSpace(animalName) && animalName.Length >= 2)
+                    {
+                        ApplySlot(team, slotNum, animalName, weaponId, now);
+                        teamPetsFound++;
+                    }
+                }
+            }
+        }
+
+        if (teamPetsFound > 0 || isTeamHeader)
+        {
+            teamConfig = team;
+            _cachedData.ActiveTeam = team;
+            _cachedData.LastSync = now;
+            SaveInventoryInternal(_cachedData);
+            return true;
+        }
+
+        return false;
+    }
+
+    private void ApplySlot(ActiveTeamConfig team, int slotNum, string animalName, string? weaponId, DateTime now)
+    {
+        var slotInfo = new TeamSlotInfo
+        {
+            AnimalName = animalName,
+            WeaponId = string.IsNullOrWhiteSpace(weaponId) ? null : weaponId
+        };
+
+        switch (slotNum)
+        {
+            case 1: team.Slot1 = slotInfo; break;
+            case 2: team.Slot2 = slotInfo; break;
+            case 3: team.Slot3 = slotInfo; break;
+        }
+
+        // Ensure pet exists in collection
+        var existingPet = _cachedData.Pets.FirstOrDefault(p => string.Equals(p.Name, animalName, StringComparison.OrdinalIgnoreCase));
+        if (existingPet == null)
+        {
+            _cachedData.Pets.Add(new PetItem
+            {
+                Name = animalName,
+                Count = 1,
+                BattleCount = 0,
+                LastSeen = now
+            });
+        }
+        else
+        {
+            existingPet.LastSeen = now;
+        }
+    }
+
+    private static bool HasSuperscript(string s) =>
+        s.Any(c => c is >= '⁰' and <= '⁹' or '¹' or '²' or '³');
+
     private static bool IsValidPetOrItemName(string name, HashSet<string> excludedWords)
     {
         if (string.IsNullOrWhiteSpace(name) || name.Length < 2) return false;
+        if (name.Equals("question", StringComparison.OrdinalIgnoreCase) || name.Equals("?")) return false;
         if (int.TryParse(name, out _)) return false;
         if (excludedWords.Contains(name)) return false;
         if (WeaponPetBlacklist.Contains(name)) return false;
         return true;
     }
 
-    private void UpsertPetOrItem(string name, int count, DateTime now, ref int petsFound, ref int itemsFound, ref bool hasChanges)
+    private void UpsertPetOrItem(string name, int count, string? rarity, DateTime now, ref int petsFound, ref int itemsFound, ref bool hasChanges)
     {
         if (name.Contains("box") || name.Contains("crate") || name.Contains("gem") || name.Contains("ring"))
         {
@@ -453,11 +665,13 @@ public class InventoryService
         }
         else
         {
-            // Pet: PRESERVE existing battle_count! (FR-008, FR-013)
+            // Pet: PRESERVE existing battle_count!
             var pet = _cachedData.Pets.FirstOrDefault(p => string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase));
             if (pet != null)
             {
                 pet.Count = count;
+                if (!string.IsNullOrWhiteSpace(rarity))
+                    pet.Rarity = rarity;
                 pet.LastSeen = now;
             }
             else
@@ -466,6 +680,7 @@ public class InventoryService
                 {
                     Name = name,
                     Count = count,
+                    Rarity = rarity,
                     BattleCount = 0,
                     LastSeen = now
                 });

@@ -49,6 +49,18 @@ public class TeamManagerControl : UserControl
 
         // Auto-refresh dropdown options when inventory is synchronized
         InventoryService.Instance.InventoryChanged += OnInventoryChanged;
+        // Auto-populate slots when battle team is synchronized from Discord (US2)
+        InventoryService.Instance.ActiveTeamSynced += OnActiveTeamSynced;
+
+        // If an active team was previously synchronized, populate slots
+        var activeTeam = InventoryService.Instance.GetActiveTeam();
+        if (activeTeam != null &&
+            (!string.IsNullOrWhiteSpace(activeTeam.Slot1?.AnimalName) ||
+             !string.IsNullOrWhiteSpace(activeTeam.Slot2?.AnimalName) ||
+             !string.IsNullOrWhiteSpace(activeTeam.Slot3?.AnimalName)))
+        {
+            PopulateSlotsFromActiveTeam(activeTeam);
+        }
     }
 
     private void InitializeControlProperties()
@@ -307,9 +319,24 @@ public class TeamManagerControl : UserControl
             Font = DarkTheme.GroupHeaderFont,
             ForeColor = DarkTheme.TextHeader,
             Location = new Point(8, 6),
-            Size = new Size(304, 20),
+            Size = new Size(276, 20),
             TextAlign = ContentAlignment.MiddleLeft
         };
+
+        var btnQuickRemove = new Button
+        {
+            Text = "✕",
+            Location = new Point(288, 4),
+            Size = new Size(24, 22),
+            Font = new Font("Segoe UI", 9f, FontStyle.Bold),
+            ForeColor = Color.FromArgb(218, 55, 60), // #DA373C Danger Red
+            BackColor = Color.FromArgb(43, 45, 49),  // #2B2D31 Dark Accent
+            FlatStyle = FlatStyle.Flat,
+            Cursor = Cursors.Hand
+        };
+        btnQuickRemove.FlatAppearance.BorderSize = 0;
+        btnQuickRemove.FlatAppearance.MouseOverBackColor = Color.FromArgb(56, 58, 64);
+        btnQuickRemove.FlatAppearance.MouseDownBackColor = Color.FromArgb(30, 31, 34);
 
         var lblAnimal = new Label
         {
@@ -357,7 +384,59 @@ public class TeamManagerControl : UserControl
         };
         AttachFocusActivation(cmbWeapon);
 
+        var slotAnimalRef = cmbAnimal;
+        var slotWeaponRef = cmbWeapon;
+
+        btnQuickRemove.Click += (s, e) =>
+        {
+            string animalName = TeamService.SanitizeAnimalName(slotAnimalRef.Text);
+            if (string.IsNullOrWhiteSpace(animalName))
+            {
+                var currentActive = InventoryService.Instance.GetActiveTeam();
+                var activeSlot = slotNumber switch
+                {
+                    1 => currentActive?.Slot1,
+                    2 => currentActive?.Slot2,
+                    3 => currentActive?.Slot3,
+                    _ => null
+                };
+                if (!string.IsNullOrWhiteSpace(activeSlot?.AnimalName))
+                {
+                    animalName = TeamService.SanitizeAnimalName(activeSlot.AnimalName);
+                }
+            }
+
+            if (string.IsNullOrWhiteSpace(animalName))
+            {
+                _onStatusUpdate($"⚠️ Slot {slotNumber} hiện không có thú nuôi nào để gỡ!", true);
+                return;
+            }
+
+            var status = DiscordService.CheckDiscordStatus();
+            if (!status.IsAvailable)
+            {
+                _onStatusUpdate("🔴 Không tìm thấy Discord! Hãy mở Discord.", true);
+                return;
+            }
+
+            _onStatusUpdate($"⏳ Đang gửi lệnh gỡ thú Slot {slotNumber}: {animalName}...", false);
+            bool sent = InputService.SendCommandToDiscord($"owo team remove {animalName}", status.WindowHandle);
+
+            if (sent)
+            {
+                slotAnimalRef.Text = string.Empty;
+                slotWeaponRef.Text = string.Empty;
+                InventoryService.Instance.ClearActiveTeamSlot(slotNumber);
+                _onStatusUpdate($"🟢 Đã gửi lệnh gỡ '{animalName}' khỏi Slot {slotNumber}!", false);
+            }
+            else
+            {
+                _onStatusUpdate($"🔴 Gửi lệnh gỡ thú Slot {slotNumber} thất bại! Hãy kiểm tra cửa sổ Discord.", true);
+            }
+        };
+
         card.Controls.Add(titleLabel);
+        card.Controls.Add(btnQuickRemove);
         card.Controls.Add(lblAnimal);
         card.Controls.Add(cmbAnimal);
         card.Controls.Add(lblWeapon);
@@ -468,6 +547,39 @@ public class TeamManagerControl : UserControl
 
         _cmbAnimal3.Text = s3?.AnimalName ?? string.Empty;
         SetWeaponComboValue(_cmbWeapon3, s3?.WeaponId);
+    }
+
+    private void OnActiveTeamSynced(ActiveTeamConfig team)
+    {
+        if (InvokeRequired)
+        {
+            BeginInvoke(new Action(() => PopulateSlotsFromActiveTeam(team)));
+        }
+        else
+        {
+            PopulateSlotsFromActiveTeam(team);
+        }
+    }
+
+    private void PopulateSlotsFromActiveTeam(ActiveTeamConfig team)
+    {
+        if (team.Slot1 != null)
+        {
+            _cmbAnimal1.Text = team.Slot1.AnimalName ?? string.Empty;
+            SetWeaponComboValue(_cmbWeapon1, team.Slot1.WeaponId);
+        }
+        if (team.Slot2 != null)
+        {
+            _cmbAnimal2.Text = team.Slot2.AnimalName ?? string.Empty;
+            SetWeaponComboValue(_cmbWeapon2, team.Slot2.WeaponId);
+        }
+        if (team.Slot3 != null)
+        {
+            _cmbAnimal3.Text = team.Slot3.AnimalName ?? string.Empty;
+            SetWeaponComboValue(_cmbWeapon3, team.Slot3.WeaponId);
+        }
+
+        _onStatusUpdate("📥 Đã tự động điền đội hình hiện tại vào 3 Slot!", false);
     }
 
     private static void SetWeaponComboValue(ComboBox cmb, string? weaponId)
@@ -613,7 +725,8 @@ public class TeamManagerControl : UserControl
             new() { SlotNumber = 3, Role = "Support", AnimalName = _cmbAnimal3.Text, WeaponId = _cmbWeapon3.Text }
         };
 
-        var queue = TeamService.BuildClearTeamQueue(currentSlots);
+        var activeTeam = InventoryService.Instance.GetActiveTeam();
+        var queue = TeamService.BuildClearTeamQueue(currentSlots, activeTeam);
         if (queue.Count == 0)
         {
             _onStatusUpdate("⚠️ Không có thú nuôi nào trong đội hình để gỡ!", true);
@@ -641,6 +754,13 @@ public class TeamManagerControl : UserControl
 
             if (success)
             {
+                _cmbAnimal1.Text = string.Empty;
+                _cmbWeapon1.Text = string.Empty;
+                _cmbAnimal2.Text = string.Empty;
+                _cmbWeapon2.Text = string.Empty;
+                _cmbAnimal3.Text = string.Empty;
+                _cmbWeapon3.Text = string.Empty;
+                InventoryService.Instance.SetActiveTeam(null);
                 _onStatusUpdate("🟢 Đã gỡ toàn bộ thú khỏi Team thành công!", false);
             }
             else

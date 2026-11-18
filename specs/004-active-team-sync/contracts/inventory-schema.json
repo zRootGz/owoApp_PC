@@ -1,0 +1,85 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "InventoryData",
+  "type": "object",
+  "properties": {
+    "last_sync": {
+      "type": ["string", "null"],
+      "format": "date-time"
+    },
+    "active_team": {
+      "type": ["object", "null"],
+      "properties": {
+        "slot1": {
+          "type": ["object", "null"],
+          "properties": {
+            "animal_name": { "type": "string" },
+            "weapon_id": { "type": ["string", "null"] }
+          },
+          "required": ["animal_name"]
+        },
+        "slot2": {
+          "type": ["object", "null"],
+          "properties": {
+            "animal_name": { "type": "string" },
+            "weapon_id": { "type": ["string", "null"] }
+          },
+          "required": ["animal_name"]
+        },
+        "slot3": {
+          "type": ["object", "null"],
+          "properties": {
+            "animal_name": { "type": "string" },
+            "weapon_id": { "type": ["string", "null"] }
+          },
+          "required": ["animal_name"]
+        },
+        "last_updated": {
+          "type": ["string", "null"],
+          "format": "date-time"
+        }
+      }
+    },
+    "pets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string" },
+          "count": { "type": "integer", "minimum": 0 },
+          "rarity": { "type": ["string", "null"] },
+          "battle_count": { "type": "integer", "minimum": 0 },
+          "last_seen": { "type": ["string", "null"], "format": "date-time" }
+        },
+        "required": ["name", "count", "battle_count"]
+      }
+    },
+    "weapons": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "name": { "type": "string" },
+          "rarity": { "type": ["string", "null"] },
+          "quality": { "type": ["string", "null"] },
+          "last_seen": { "type": ["string", "null"], "format": "date-time" }
+        },
+        "required": ["id", "name"]
+      }
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "name": { "type": "string" },
+          "count": { "type": "integer", "minimum": 0 }
+        },
+        "required": ["id", "name", "count"]
+      }
+    }
+  },
+  "required": ["pets", "weapons", "items"]
+}

@@ -15,6 +15,9 @@ public class InventoryData
     [JsonPropertyName("last_sync")]
     public DateTime? LastSync { get; set; }
 
+    [JsonPropertyName("active_team")]
+    public ActiveTeamConfig? ActiveTeam { get; set; }
+
     [JsonPropertyName("pets")]
     public List<PetItem> Pets { get; set; } = new();
 
@@ -25,6 +28,30 @@ public class InventoryData
     public List<InventoryItem> Items { get; set; } = new();
 }
 
+public class ActiveTeamConfig
+{
+    [JsonPropertyName("slot1")]
+    public TeamSlotInfo? Slot1 { get; set; }
+
+    [JsonPropertyName("slot2")]
+    public TeamSlotInfo? Slot2 { get; set; }
+
+    [JsonPropertyName("slot3")]
+    public TeamSlotInfo? Slot3 { get; set; }
+
+    [JsonPropertyName("last_updated")]
+    public DateTime? LastUpdated { get; set; }
+}
+
+public class TeamSlotInfo
+{
+    [JsonPropertyName("animal_name")]
+    public string AnimalName { get; set; } = string.Empty;
+
+    [JsonPropertyName("weapon_id")]
+    public string? WeaponId { get; set; }
+}
+
 public class PetItem
 {
     [JsonPropertyName("name")]
@@ -33,11 +60,33 @@ public class PetItem
     [JsonPropertyName("count")]
     public int Count { get; set; } = 0;
 
+    [JsonPropertyName("rarity")]
+    public string? Rarity { get; set; }
+
     [JsonPropertyName("battle_count")]
     public int BattleCount { get; set; } = 0;
 
     [JsonPropertyName("last_seen")]
     public DateTime? LastSeen { get; set; }
+
+    [JsonIgnore]
+    public int RarityRank => (Rarity?.ToLowerInvariant()) switch
+    {
+        "gem" => 8,
+        "fabled" => 7,
+        "legendary" => 6,
+        "mythic" => 5,
+        "epic" => 4,
+        "rare" => 3,
+        "uncommon" => 2,
+        "common" => 1,
+        _ => 0
+    };
+
+    [JsonIgnore]
+    public string DisplayText => string.IsNullOrWhiteSpace(Rarity)
+        ? Name
+        : $"[{Rarity.ToUpperInvariant()}] {Name}";
 
     public override string ToString() => Name;
 }

@@ -33,6 +33,7 @@ public class StreamDeckControl : UserControl
     private void InitializeControlProperties()
     {
         Dock = DockStyle.Fill;
+        AutoScroll = true;
         BackColor = DarkTheme.WindowBackground;
         Padding = new Padding(12, 6, 12, 6);
     }
@@ -41,10 +42,12 @@ public class StreamDeckControl : UserControl
     {
         _bodyFlow = new FlowLayoutPanel
         {
-            Dock = DockStyle.Fill,
-            AutoScroll = true,
+            Dock = DockStyle.Top,
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
             FlowDirection = FlowDirection.TopDown,
             WrapContents = false,
+            Width = 330,
             Padding = new Padding(0),
             Margin = new Padding(0),
             BackColor = DarkTheme.WindowBackground
