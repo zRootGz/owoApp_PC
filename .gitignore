@@ -18,3 +18,8 @@ publish/
 Thumbs.db
 *.bak
 *.log
+
+# agent files
+.agent/
+.specify/
+specs/
