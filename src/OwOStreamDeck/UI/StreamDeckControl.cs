@@ -11,7 +11,11 @@ public class StreamDeckControl : UserControl
     private readonly CooldownManager _cooldownManager;
     private readonly Action<string, bool> _onStatusUpdate;
     private readonly Func<string, string, Task<SyncActionResult>> _showSyncConfirmation;
+    private NonJumpingPanel _scrollPanel = null!;
     private FlowLayoutPanel _bodyFlow = null!;
+    private Panel _miniContainer = null!;
+    private CommandButton _btnMiniCombo = null!;
+    private CommandButton _btnMiniPray = null!;
 
     public event Action? BattleExecuted;
 
@@ -33,13 +37,22 @@ public class StreamDeckControl : UserControl
     private void InitializeControlProperties()
     {
         Dock = DockStyle.Fill;
-        AutoScroll = true;
+        AutoScroll = false;
         BackColor = DarkTheme.WindowBackground;
-        Padding = new Padding(12, 6, 12, 6);
+        Padding = new Padding(0);
     }
 
     private void BuildUI()
     {
+        _scrollPanel = new NonJumpingPanel
+        {
+            Dock = DockStyle.Fill,
+            AutoScroll = true,
+            BackColor = DarkTheme.WindowBackground,
+            Padding = new Padding(12, 6, 12, 6),
+            Margin = new Padding(0)
+        };
+
         _bodyFlow = new FlowLayoutPanel
         {
             Dock = DockStyle.Top,
@@ -59,13 +72,93 @@ public class StreamDeckControl : UserControl
             _bodyFlow.Controls.Add(groupCard);
         }
 
-        Controls.Add(_bodyFlow);
+        _scrollPanel.Controls.Add(_bodyFlow);
+        Controls.Add(_scrollPanel);
+
+        BuildMiniContainer();
+    }
+
+    private void BuildMiniContainer()
+    {
+        _miniContainer = new Panel
+        {
+            Dock = DockStyle.Fill,
+            BackColor = DarkTheme.WindowBackground,
+            Visible = false,
+            Padding = new Padding(12, 10, 12, 10)
+        };
+
+        var comboCmd = _config.Groups.SelectMany(g => g.Commands).FirstOrDefault(c => c.Id == "combo_hb")
+            ?? new CommandItem { Id = "combo_hb", Label = "⚡ Combo Hunt+Battle [F1]", IsPrimary = true, CooldownSeconds = 15 };
+        var prayCmd = _config.Groups.SelectMany(g => g.Commands).FirstOrDefault(c => c.Id == "pray")
+            ?? new CommandItem { Id = "pray", Label = "Pray [F2]", IsPrimary = false, CooldownSeconds = 300 };
+
+        const int miniGap = 8;
+        int miniBtnW = (336 - miniGap) / 2; // ~164px
+
+        _btnMiniCombo = new CommandButton
+        {
+            Text = comboCmd.Label,
+            Location = new Point(12, 12),
+            Size = new Size(miniBtnW, 40)
+        };
+        DarkTheme.ApplyButtonStyle(_btnMiniCombo, comboCmd.IsPrimary, isCooldown: false);
+        _btnMiniCombo.Click += async (s, e) => await OnCommandButtonClick(comboCmd);
+        _cooldownManager.RegisterButton(_btnMiniCombo, comboCmd);
+        _miniContainer.Controls.Add(_btnMiniCombo);
+
+        _btnMiniPray = new CommandButton
+        {
+            Text = prayCmd.Label,
+            Location = new Point(12 + miniBtnW + miniGap, 12),
+            Size = new Size(miniBtnW, 40)
+        };
+        DarkTheme.ApplyButtonStyle(_btnMiniPray, prayCmd.IsPrimary, isCooldown: false);
+        _btnMiniPray.Click += async (s, e) => await OnCommandButtonClick(prayCmd);
+        _cooldownManager.RegisterButton(_btnMiniPray, prayCmd);
+        _miniContainer.Controls.Add(_btnMiniPray);
+
+        Controls.Add(_miniContainer);
+    }
+
+    public void SetMiniMode(bool isMini)
+    {
+        if (isMini)
+        {
+            _scrollPanel.Visible = false;
+            _miniContainer.Visible = true;
+        }
+        else
+        {
+            _miniContainer.Visible = false;
+            _scrollPanel.Visible = true;
+        }
+    }
+
+    public async Task TriggerCommandById(string commandId)
+    {
+        if (_cooldownManager.IsInCooldown(commandId))
+            return;
+
+        var cmd = _config.Groups.SelectMany(g => g.Commands).FirstOrDefault(c => c.Id == commandId);
+        if (cmd != null)
+        {
+            await OnCommandButtonClick(cmd);
+        }
+    }
+
+    protected override Point ScrollToControl(Control activeControl) => this.AutoScrollPosition;
+
+    protected override void OnHandleCreated(EventArgs e)
+    {
+        base.OnHandleCreated(e);
+        DarkTheme.ApplyDarkScrollTheme(Handle);
     }
 
     private Control CreateGroupCard(CommandGroup group)
     {
         const int cardWidth = 320;
-        const int btnHeight = 34;
+        int btnHeight = (group.Id == "gems_combo") ? 30 : 34;
         const int gap = 6;
         const int contentX = 8;
         const int contentWidth = cardWidth - (contentX * 2); // 304px
@@ -83,20 +176,38 @@ public class StreamDeckControl : UserControl
             Font = DarkTheme.GroupHeaderFont,
             ForeColor = DarkTheme.TextHeader,
             Location = new Point(contentX, 6),
-            Size = new Size(contentWidth, 22),
-            TextAlign = ContentAlignment.MiddleLeft
+            Size = new Size(contentWidth - 28, 22),
+            TextAlign = ContentAlignment.MiddleLeft,
+            Cursor = Cursors.Hand
         };
         card.Controls.Add(titleLabel);
+
+        var btnToggle = new Button
+        {
+            Text = "▼",
+            Font = new Font("Segoe UI", 7.5f, FontStyle.Bold),
+            ForeColor = DarkTheme.TextMuted,
+            BackColor = Color.Transparent,
+            FlatStyle = FlatStyle.Flat,
+            Location = new Point(cardWidth - 28, 6),
+            Size = new Size(22, 22),
+            Cursor = Cursors.Hand
+        };
+        btnToggle.FlatAppearance.BorderSize = 0;
+        btnToggle.FlatAppearance.MouseOverBackColor = DarkTheme.StandardButtonHover;
+        card.Controls.Add(btnToggle);
 
         int columns = (group.Id == "management" || group.Commands.Count >= 6) ? 3 : 2;
 
         int currentY = 32;
         int currentX = contentX;
         int colIndex = 0;
+        var groupButtons = new List<Button>();
 
         foreach (var cmd in group.Commands)
         {
-            bool isFullWidth = cmd.IsSequence || cmd.Id.Contains("combo", StringComparison.OrdinalIgnoreCase);
+            // Only composite sequences or the farm combo should be full-width
+            bool isFullWidth = cmd.IsSequence || (group.Id == "farm" && cmd.Id.Contains("combo", StringComparison.OrdinalIgnoreCase));
 
             int btnW;
             if (isFullWidth)
@@ -118,17 +229,19 @@ public class StreamDeckControl : UserControl
                 btnW = (contentWidth - gap) / 2; // ~149px
             }
 
-            var btn = new Button
+            var btn = new CommandButton
             {
                 Text = cmd.Label,
                 Location = new Point(currentX, currentY),
-                Size = new Size(btnW, btnHeight)
+                Size = new Size(btnW, btnHeight),
+                Font = (group.Id == "gems_combo" || cmd.Label.Length > 11) ? new Font("Segoe UI", 8f) : DarkTheme.ButtonFont
             };
 
             DarkTheme.ApplyButtonStyle(btn, cmd.IsPrimary, isCooldown: false);
             btn.Click += async (s, e) => await OnCommandButtonClick(cmd);
             _cooldownManager.RegisterButton(btn, cmd);
             card.Controls.Add(btn);
+            groupButtons.Add(btn);
 
             if (isFullWidth)
             {
@@ -157,7 +270,33 @@ public class StreamDeckControl : UserControl
             currentY += btnHeight + gap;
         }
 
-        card.Height = currentY + 4;
+        int fullHeight = currentY + 4;
+        card.Height = fullHeight;
+
+        bool isExpanded = true;
+        // Default gems_combo to collapsed so it does not clutter vertical space
+        if (group.Id == "gems_combo")
+        {
+            isExpanded = false;
+            btnToggle.Text = "▶";
+            foreach (var b in groupButtons) b.Visible = false;
+            card.Height = 34;
+        }
+
+        Action toggleAction = () =>
+        {
+            isExpanded = !isExpanded;
+            btnToggle.Text = isExpanded ? "▼" : "▶";
+            foreach (var b in groupButtons)
+            {
+                b.Visible = isExpanded;
+            }
+            card.Height = isExpanded ? fullHeight : 34;
+        };
+
+        btnToggle.Click += (s, e) => toggleAction();
+        titleLabel.Click += (s, e) => toggleAction();
+
         return card;
     }
 

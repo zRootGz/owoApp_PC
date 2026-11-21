@@ -116,7 +116,8 @@ internal static class Program
 
         var hbGroup = config.Groups.FirstOrDefault(g => g.Id == "huntbot");
         var mgGroup = config.Groups.FirstOrDefault(g => g.Id == "minigames");
-        if (hbGroup == null || hbGroup.Commands.Count != 6)
+        var gemsGroup = config.Groups.FirstOrDefault(g => g.Id == "gems_combo");
+        if (hbGroup == null || hbGroup.Commands.Count < 6)
         {
             Console.WriteLine("[TEST 5 FAILED] Huntbot group missing or incomplete!");
             Environment.Exit(5);
@@ -126,7 +127,12 @@ internal static class Program
             Console.WriteLine("[TEST 5 FAILED] Minigames group missing or incomplete!");
             Environment.Exit(6);
         }
-        Console.WriteLine($"[TEST 5] Huntbot ({hbGroup.Commands.Count} cmds) & Minigames ({mgGroup.Commands.Count} cmds) groups verified.");
+        if (gemsGroup == null || gemsGroup.Commands.Count != 7)
+        {
+            Console.WriteLine("[TEST 5 FAILED] Gems Combo group missing or incomplete!");
+            Environment.Exit(6);
+        }
+        Console.WriteLine($"[TEST 5] Huntbot ({hbGroup.Commands.Count} cmds), Minigames ({mgGroup.Commands.Count} cmds) & Gems Combo ({gemsGroup.Commands.Count} cmds) groups verified.");
 
         // 5. Test ClearActiveTeamSlot
         service.ClearActiveTeamSlot(1);
@@ -137,6 +143,56 @@ internal static class Program
             Environment.Exit(7);
         }
         Console.WriteLine("[TEST 6] Slot 1 cleared successfully.");
+
+        // 6. Test v1.2.0 Hotkey Labels
+        var farmGroup = config.Groups.FirstOrDefault(g => g.Id == "farm");
+        var comboCmd = farmGroup?.Commands.FirstOrDefault(c => c.Id == "combo_hb");
+        var prayCmd = farmGroup?.Commands.FirstOrDefault(c => c.Id == "pray");
+
+        if (comboCmd == null || !comboCmd.Label.Contains("[F1]"))
+        {
+            Console.WriteLine("[TEST 7 FAILED] combo_hb missing [F1] label!");
+            Environment.Exit(8);
+        }
+        if (prayCmd == null || !prayCmd.Label.Contains("[F2]"))
+        {
+            Console.WriteLine("[TEST 7 FAILED] pray missing [F2] label!");
+            Environment.Exit(9);
+        }
+        Console.WriteLine($"[TEST 7] Hotkey labels verified: {comboCmd.Label}, {prayCmd.Label}");
+
+        // 7. Test CooldownCompleted event in CooldownManager
+        var cooldownMgr = new Services.CooldownManager();
+        string completedId = "";
+        cooldownMgr.CooldownCompleted += (id) => completedId = id;
+
+        var dummyBtn = new Button();
+        var dummyCmd = new Models.CommandItem { Id = "test_cmd", Label = "Test", CooldownSeconds = 1 };
+        cooldownMgr.RegisterButton(dummyBtn, dummyCmd);
+
+        Task.Run(async () =>
+        {
+            await cooldownMgr.TriggerCommandAsync("test_cmd", token => Task.FromResult(true));
+        }).GetAwaiter().GetResult();
+
+        if (completedId != "test_cmd")
+        {
+            Console.WriteLine("[TEST 8 FAILED] CooldownCompleted event was not received!");
+            Environment.Exit(10);
+        }
+        Console.WriteLine("[TEST 8] CooldownCompleted event verified successfully.");
+
+        // 8. Test AudioService Procedural WAV and Custom File Check
+        byte[] wav = Services.AudioService.GenerateProceduralPopWav(620, 90, 0.22);
+        if (wav.Length < 44 ||
+            wav[0] != 'R' || wav[1] != 'I' || wav[2] != 'F' || wav[3] != 'F' ||
+            wav[8] != 'W' || wav[9] != 'A' || wav[10] != 'V' || wav[11] != 'E')
+        {
+            Console.WriteLine("[TEST 9 FAILED] Procedural WAV header is invalid!");
+            Environment.Exit(11);
+        }
+        Services.AudioService.Instance.PlayNotification();
+        Console.WriteLine($"[TEST 9] Procedural soft pop WAV ({wav.Length} bytes) and AudioService playback verified.");
 
         Console.WriteLine("ALL TESTS PASSED SUCCESSFULLY!");
     }

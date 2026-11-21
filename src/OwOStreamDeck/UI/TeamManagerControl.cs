@@ -71,6 +71,14 @@ public class TeamManagerControl : UserControl
         Padding = new Padding(12, 6, 12, 6);
     }
 
+    protected override Point ScrollToControl(Control activeControl) => this.AutoScrollPosition;
+
+    protected override void OnHandleCreated(EventArgs e)
+    {
+        base.OnHandleCreated(e);
+        DarkTheme.ApplyDarkScrollTheme(Handle);
+    }
+
     private void BuildUI()
     {
         var mainStack = new FlowLayoutPanel
@@ -268,7 +276,7 @@ public class TeamManagerControl : UserControl
             Font = DarkTheme.SmallButtonFont,
             ForeColor = DarkTheme.TextMuted,
             Location = new Point(0, 5),
-            Size = new Size(66, 20),
+            AutoSize = true,
             TextAlign = ContentAlignment.MiddleLeft
         };
 
@@ -344,7 +352,7 @@ public class TeamManagerControl : UserControl
             Font = DarkTheme.SmallButtonFont,
             ForeColor = DarkTheme.TextMuted,
             Location = new Point(8, 34),
-            Size = new Size(56, 20),
+            AutoSize = true,
             TextAlign = ContentAlignment.MiddleLeft
         };
 
@@ -367,7 +375,7 @@ public class TeamManagerControl : UserControl
             Font = DarkTheme.SmallButtonFont,
             ForeColor = DarkTheme.TextMuted,
             Location = new Point(160, 34),
-            Size = new Size(50, 20),
+            AutoSize = true,
             TextAlign = ContentAlignment.MiddleLeft
         };
 

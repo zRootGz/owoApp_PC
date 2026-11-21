@@ -114,4 +114,19 @@ public static class DarkTheme
             btn.FlatAppearance.MouseOverBackColor = Color.FromArgb(43, 45, 49);
         }
     }
+
+    [System.Runtime.InteropServices.DllImport("uxtheme.dll", ExactSpelling = true, CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+    public static extern int SetWindowTheme(IntPtr hWnd, string pszSubAppName, string? pszSubIdList);
+
+    public static void ApplyDarkScrollTheme(IntPtr handle)
+    {
+        if (handle == IntPtr.Zero) return;
+        try
+        {
+            SetWindowTheme(handle, "DarkMode_Explorer", null);
+        }
+        catch
+        {
+        }
+    }
 }

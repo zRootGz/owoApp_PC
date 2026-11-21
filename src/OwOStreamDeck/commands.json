@@ -23,7 +23,7 @@
         },
         {
           "id": "combo_hb",
-          "label": "⚡ Combo Hunt+Battle",
+          "label": "⚡ Combo Hunt+Battle [F1]",
           "cooldown_seconds": 15,
           "is_primary": true,
           "sequence": [
@@ -39,7 +39,7 @@
         },
         {
           "id": "pray",
-          "label": "Pray",
+          "label": "Pray [F2]",
           "command_text": "owopray",
           "cooldown_seconds": 300,
           "is_primary": false
@@ -145,42 +145,56 @@
         {
           "id": "hb_check",
           "label": "Check Huntbot",
-          "command_text": "owohb",
+          "command_text": "owo autohunt",
           "cooldown_seconds": 5,
           "is_primary": false
         },
         {
           "id": "hb_claim",
           "label": "Claim Huntbot",
-          "command_text": "owohb claim",
+          "command_text": "owo autohunt claim",
           "cooldown_seconds": 5,
-          "is_primary": true
+          "is_primary": false
         },
         {
-          "id": "hb_start",
-          "label": "Start Huntbot (1000)",
-          "command_text": "owohb 1000",
+          "id": "hb_start_max",
+          "label": "Start Huntbot (Max)",
+          "command_text": "owo autohunt 9999",
           "cooldown_seconds": 10,
-          "is_primary": true
+          "is_primary": false
         },
         {
           "id": "hb_up_eff",
-          "label": "Up Efficiency",
-          "command_text": "owohb upgrade eff 100",
+          "label": "Up Eff",
+          "command_text": "owo upgrade efficiency 1000",
           "cooldown_seconds": 3,
           "is_primary": false
         },
         {
           "id": "hb_up_dur",
-          "label": "Up Duration",
-          "command_text": "owohb upgrade dur 100",
+          "label": "Up Dur",
+          "command_text": "owo upgrade duration 1000",
           "cooldown_seconds": 3,
           "is_primary": false
         },
         {
           "id": "hb_up_gain",
           "label": "Up Gain",
-          "command_text": "owohb upgrade gain 100",
+          "command_text": "owo upgrade gain 1000",
+          "cooldown_seconds": 3,
+          "is_primary": false
+        },
+        {
+          "id": "hb_up_exp",
+          "label": "Up Exp",
+          "command_text": "owo upgrade exp 1000",
+          "cooldown_seconds": 3,
+          "is_primary": false
+        },
+        {
+          "id": "hb_up_radar",
+          "label": "Up Radar",
+          "command_text": "owo upgrade radar 1000",
           "cooldown_seconds": 3,
           "is_primary": false
         }
@@ -193,51 +207,107 @@
       "commands": [
         {
           "id": "mg_mines",
-          "label": "Mines (100)",
-          "command_text": "owomines 100",
+          "label": "Mines",
+          "command_text": "owomines 1000",
           "cooldown_seconds": 15,
           "is_primary": false
         },
         {
           "id": "mg_highlow",
-          "label": "Highlow (100)",
-          "command_text": "owohl 100",
+          "label": "Highlow",
+          "command_text": "owohl 1000",
           "cooldown_seconds": 15,
           "is_primary": false
         },
         {
           "id": "mg_snail",
-          "label": "Đua Ốc Sên (100)",
-          "command_text": "owosr 100",
+          "label": "Đua Ốc Sên",
+          "command_text": "owosr 1000",
           "cooldown_seconds": 15,
           "is_primary": false
         },
         {
           "id": "mg_coinflip",
-          "label": "Coinflip (100)",
-          "command_text": "owocf 100",
+          "label": "Coinflip",
+          "command_text": "owocf 1000",
           "cooldown_seconds": 15,
           "is_primary": false
         },
         {
           "id": "mg_slots",
-          "label": "Slots (100)",
-          "command_text": "owos 100",
+          "label": "Slots",
+          "command_text": "owos 1000",
           "cooldown_seconds": 15,
           "is_primary": false
         },
         {
           "id": "mg_blackjack",
-          "label": "Blackjack (100)",
-          "command_text": "owobj 100",
+          "label": "Blackjack",
+          "command_text": "owobj 1000",
           "cooldown_seconds": 15,
           "is_primary": false
         },
         {
           "id": "mg_lottery",
-          "label": "Lottery (100)",
-          "command_text": "owolottery 100",
+          "label": "Lottery",
+          "command_text": "owolottery 1000",
           "cooldown_seconds": 15,
+          "is_primary": false
+        }
+      ]
+    },
+    {
+      "id": "gems_combo",
+      "title": "💎 Combo Đá Quý (Cả 3 loại)",
+      "display_order": 6,
+      "commands": [
+        {
+          "id": "gem_combo_c",
+          "label": "Common",
+          "command_text": "owo use 051 065 072",
+          "cooldown_seconds": 5,
+          "is_primary": false
+        },
+        {
+          "id": "gem_combo_u",
+          "label": "Uncommon",
+          "command_text": "owo use 052 066 073",
+          "cooldown_seconds": 5,
+          "is_primary": false
+        },
+        {
+          "id": "gem_combo_r",
+          "label": "Rare",
+          "command_text": "owo use 053 067 074",
+          "cooldown_seconds": 5,
+          "is_primary": false
+        },
+        {
+          "id": "gem_combo_e",
+          "label": "Epic",
+          "command_text": "owo use 054 068 075",
+          "cooldown_seconds": 5,
+          "is_primary": false
+        },
+        {
+          "id": "gem_combo_m",
+          "label": "Mythic",
+          "command_text": "owo use 055 069 076",
+          "cooldown_seconds": 5,
+          "is_primary": false
+        },
+        {
+          "id": "gem_combo_l",
+          "label": "Legendary",
+          "command_text": "owo use 056 070 077",
+          "cooldown_seconds": 5,
+          "is_primary": false
+        },
+        {
+          "id": "gem_combo_f",
+          "label": "Fabled",
+          "command_text": "owo use 057 071 078",
+          "cooldown_seconds": 5,
           "is_primary": false
         }
       ]

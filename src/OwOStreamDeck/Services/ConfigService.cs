@@ -38,6 +38,18 @@ public class ConfigService
                                 cmd.PreCheckCommand = null;
                                 modified = true;
                             }
+
+                            // Update hotkey labels for v1.2.0 (Hands-Free QoL)
+                            if (cmd.Id == "combo_hb" && !cmd.Label.Contains("[F1]"))
+                            {
+                                cmd.Label = "⚡ Combo Hunt+Battle [F1]";
+                                modified = true;
+                            }
+                            else if (cmd.Id == "pray" && !cmd.Label.Contains("[F2]"))
+                            {
+                                cmd.Label = "Pray [F2]";
+                                modified = true;
+                            }
                         }
                     }
 
@@ -54,6 +66,14 @@ public class ConfigService
                                                 g.Title.Contains("Minigames", StringComparison.OrdinalIgnoreCase)))
                     {
                         config.Groups.Add(CreateMinigamesGroup());
+                        modified = true;
+                    }
+
+                    // Check if Gems Combo group exists
+                    if (!config.Groups.Any(g => g.Id.Equals("gems_combo", StringComparison.OrdinalIgnoreCase) ||
+                                                g.Title.Contains("Đá Quý", StringComparison.OrdinalIgnoreCase)))
+                    {
+                        config.Groups.Add(CreateGemsComboGroup());
                         modified = true;
                     }
 
@@ -116,7 +136,7 @@ public class ConfigService
                         new()
                         {
                             Id = "combo_hb",
-                            Label = "⚡ Combo Hunt+Battle",
+                            Label = "⚡ Combo Hunt+Battle [F1]",
                             CooldownSeconds = 15,
                             IsPrimary = true,
                             Sequence = new List<SequenceStep>
@@ -125,7 +145,7 @@ public class ConfigService
                                 new() { CommandText = "owob", DelayAfterMs = 0 }
                             }
                         },
-                        new() { Id = "pray", Label = "Pray", CommandText = "owopray", CooldownSeconds = 300, IsPrimary = false },
+                        new() { Id = "pray", Label = "Pray [F2]", CommandText = "owopray", CooldownSeconds = 300, IsPrimary = false },
                         new() { Id = "curse", Label = "Curse", CommandText = "owocurse", CooldownSeconds = 300, IsPrimary = false }
                     }
                 },
@@ -158,7 +178,8 @@ public class ConfigService
                     }
                 },
                 CreateHuntbotGroup(),
-                CreateMinigamesGroup()
+                CreateMinigamesGroup(),
+                CreateGemsComboGroup()
             }
         };
     }
@@ -172,12 +193,14 @@ public class ConfigService
             DisplayOrder = 4,
             Commands = new List<CommandItem>
             {
-                new() { Id = "hb_check", Label = "Check Huntbot", CommandText = "owohb", CooldownSeconds = 5, IsPrimary = false },
-                new() { Id = "hb_claim", Label = "Claim Huntbot", CommandText = "owohb claim", CooldownSeconds = 5, IsPrimary = true },
-                new() { Id = "hb_start", Label = "Start Huntbot (1000)", CommandText = "owohb 1000", CooldownSeconds = 10, IsPrimary = true },
-                new() { Id = "hb_up_eff", Label = "Up Efficiency", CommandText = "owohb upgrade eff 100", CooldownSeconds = 3, IsPrimary = false },
-                new() { Id = "hb_up_dur", Label = "Up Duration", CommandText = "owohb upgrade dur 100", CooldownSeconds = 3, IsPrimary = false },
-                new() { Id = "hb_up_gain", Label = "Up Gain", CommandText = "owohb upgrade gain 100", CooldownSeconds = 3, IsPrimary = false }
+                new() { Id = "hb_check", Label = "Check Huntbot", CommandText = "owo autohunt", CooldownSeconds = 5, IsPrimary = false },
+                new() { Id = "hb_claim", Label = "Claim Huntbot", CommandText = "owo autohunt claim", CooldownSeconds = 5, IsPrimary = false },
+                new() { Id = "hb_start_max", Label = "Start Huntbot (Max)", CommandText = "owo autohunt 9999", CooldownSeconds = 10, IsPrimary = false },
+                new() { Id = "hb_up_eff", Label = "Up Eff", CommandText = "owo upgrade efficiency 1000", CooldownSeconds = 3, IsPrimary = false },
+                new() { Id = "hb_up_dur", Label = "Up Dur", CommandText = "owo upgrade duration 1000", CooldownSeconds = 3, IsPrimary = false },
+                new() { Id = "hb_up_gain", Label = "Up Gain", CommandText = "owo upgrade gain 1000", CooldownSeconds = 3, IsPrimary = false },
+                new() { Id = "hb_up_exp", Label = "Up Exp", CommandText = "owo upgrade exp 1000", CooldownSeconds = 3, IsPrimary = false },
+                new() { Id = "hb_up_radar", Label = "Up Radar", CommandText = "owo upgrade radar 1000", CooldownSeconds = 3, IsPrimary = false }
             }
         };
     }
@@ -191,13 +214,33 @@ public class ConfigService
             DisplayOrder = 5,
             Commands = new List<CommandItem>
             {
-                new() { Id = "mg_mines", Label = "Mines (100)", CommandText = "owomines 100", CooldownSeconds = 15, IsPrimary = false },
-                new() { Id = "mg_highlow", Label = "Highlow (100)", CommandText = "owohl 100", CooldownSeconds = 15, IsPrimary = false },
-                new() { Id = "mg_snail", Label = "Đua Ốc Sên (100)", CommandText = "owosr 100", CooldownSeconds = 15, IsPrimary = false },
-                new() { Id = "mg_coinflip", Label = "Coinflip (100)", CommandText = "owocf 100", CooldownSeconds = 15, IsPrimary = false },
-                new() { Id = "mg_slots", Label = "Slots (100)", CommandText = "owos 100", CooldownSeconds = 15, IsPrimary = false },
-                new() { Id = "mg_blackjack", Label = "Blackjack (100)", CommandText = "owobj 100", CooldownSeconds = 15, IsPrimary = false },
-                new() { Id = "mg_lottery", Label = "Lottery (100)", CommandText = "owolottery 100", CooldownSeconds = 15, IsPrimary = false }
+                new() { Id = "mg_mines", Label = "Mines", CommandText = "owomines 1000", CooldownSeconds = 15, IsPrimary = false },
+                new() { Id = "mg_highlow", Label = "Highlow", CommandText = "owohl 1000", CooldownSeconds = 15, IsPrimary = false },
+                new() { Id = "mg_snail", Label = "Đua Ốc Sên", CommandText = "owosr 1000", CooldownSeconds = 15, IsPrimary = false },
+                new() { Id = "mg_coinflip", Label = "Coinflip", CommandText = "owocf 1000", CooldownSeconds = 15, IsPrimary = false },
+                new() { Id = "mg_slots", Label = "Slots", CommandText = "owos 1000", CooldownSeconds = 15, IsPrimary = false },
+                new() { Id = "mg_blackjack", Label = "Blackjack", CommandText = "owobj 1000", CooldownSeconds = 15, IsPrimary = false },
+                new() { Id = "mg_lottery", Label = "Lottery", CommandText = "owolottery 1000", CooldownSeconds = 15, IsPrimary = false }
+            }
+        };
+    }
+
+    public static CommandGroup CreateGemsComboGroup()
+    {
+        return new CommandGroup
+        {
+            Id = "gems_combo",
+            Title = "💎 Combo Đá Quý (Cả 3 loại)",
+            DisplayOrder = 6,
+            Commands = new List<CommandItem>
+            {
+                new() { Id = "gem_combo_c", Label = "Combo Common", CommandText = "owo use 051 065 072", CooldownSeconds = 5, IsPrimary = false },
+                new() { Id = "gem_combo_u", Label = "Combo Uncommon", CommandText = "owo use 052 066 073", CooldownSeconds = 5, IsPrimary = false },
+                new() { Id = "gem_combo_r", Label = "Combo Rare", CommandText = "owo use 053 067 074", CooldownSeconds = 5, IsPrimary = false },
+                new() { Id = "gem_combo_e", Label = "Combo Epic", CommandText = "owo use 054 068 075", CooldownSeconds = 5, IsPrimary = false },
+                new() { Id = "gem_combo_m", Label = "Combo Mythic", CommandText = "owo use 055 069 076", CooldownSeconds = 5, IsPrimary = false },
+                new() { Id = "gem_combo_l", Label = "Combo Legendary", CommandText = "owo use 056 070 077", CooldownSeconds = 5, IsPrimary = false },
+                new() { Id = "gem_combo_f", Label = "Combo Fabled", CommandText = "owo use 057 071 078", CooldownSeconds = 5, IsPrimary = false }
             }
         };
     }

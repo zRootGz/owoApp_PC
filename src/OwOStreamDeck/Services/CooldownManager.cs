@@ -7,7 +7,7 @@ namespace OwOStreamDeck.Services;
 
 public class ButtonStateHolder
 {
-    public Button Control { get; init; } = null!;
+    public List<Button> Controls { get; } = new();
     public CommandItem Model { get; init; } = null!;
     public CancellationTokenSource? Cts { get; set; }
     public bool IsExecuting { get; set; } = false;
@@ -18,13 +18,22 @@ public class CooldownManager
 {
     private readonly ConcurrentDictionary<string, ButtonStateHolder> _buttonStates = new();
 
+    public event Action<string>? CooldownCompleted;
+
     public void RegisterButton(Button button, CommandItem item)
     {
-        _buttonStates[item.Id] = new ButtonStateHolder
+        var holder = _buttonStates.GetOrAdd(item.Id, _ => new ButtonStateHolder
         {
-            Control = button,
             Model = item
-        };
+        });
+
+        lock (holder.Controls)
+        {
+            if (!holder.Controls.Contains(button))
+            {
+                holder.Controls.Add(button);
+            }
+        }
     }
 
     public bool IsInCooldown(string buttonId)
@@ -45,21 +54,26 @@ public class CooldownManager
         var cts = new CancellationTokenSource();
         state.Cts = cts;
 
-        var btn = state.Control;
         var model = state.Model;
 
         try
         {
             // Immediately lock button
-            UpdateControlOnUi(btn, () =>
+            lock (state.Controls)
             {
-                btn.Enabled = false;
-                DarkTheme.ApplyButtonStyle(btn, model.IsPrimary, isCooldown: true);
-                btn.Text = $"{model.Label} (...)";
-            });
+                foreach (var btn in state.Controls)
+                {
+                    UpdateControlOnUi(btn, () =>
+                    {
+                        btn.Enabled = false;
+                        DarkTheme.ApplyButtonStyle(btn, model.IsPrimary, isCooldown: true);
+                        btn.Text = $"{model.Label} (...)";
+                    });
+                }
+            }
 
             // Execute the dispatch action (single command or composite sequence with delay)
-            bool dispatched = await dispatchAction(cts.Token);
+            bool dispatched = await dispatchAction(cts.Token).ConfigureAwait(false);
 
             if (cts.IsCancellationRequested || !dispatched)
             {
@@ -73,17 +87,28 @@ public class CooldownManager
 
             while (state.RemainingSeconds > 0 && !cts.IsCancellationRequested)
             {
-                UpdateControlOnUi(btn, () =>
+                lock (state.Controls)
                 {
-                    btn.Text = $"{model.Label} ({state.RemainingSeconds}s)";
-                });
+                    foreach (var btn in state.Controls)
+                    {
+                        UpdateControlOnUi(btn, () =>
+                        {
+                            btn.Text = $"{model.Label} ({state.RemainingSeconds}s)";
+                        });
+                    }
+                }
 
-                await Task.Delay(1000, cts.Token);
+                await Task.Delay(1000, cts.Token).ConfigureAwait(false);
                 state.RemainingSeconds--;
             }
 
             // Restore button to idle state
             ResetButtonState(state);
+
+            if (!cts.IsCancellationRequested)
+            {
+                CooldownCompleted?.Invoke(model.Id);
+            }
         }
         catch (OperationCanceledException)
         {
@@ -124,15 +149,20 @@ public class CooldownManager
     {
         state.RemainingSeconds = 0;
         state.IsExecuting = false;
-        var btn = state.Control;
         var model = state.Model;
 
-        UpdateControlOnUi(btn, () =>
+        lock (state.Controls)
         {
-            btn.Text = model.Label;
-            DarkTheme.ApplyButtonStyle(btn, model.IsPrimary, isCooldown: false);
-            btn.Enabled = true;
-        });
+            foreach (var btn in state.Controls)
+            {
+                UpdateControlOnUi(btn, () =>
+                {
+                    btn.Text = model.Label;
+                    DarkTheme.ApplyButtonStyle(btn, model.IsPrimary, isCooldown: false);
+                    btn.Enabled = true;
+                });
+            }
+        }
     }
 
     private static void UpdateControlOnUi(Control control, Action action)
