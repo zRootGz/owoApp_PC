@@ -24,6 +24,7 @@ public class WeaponManagerControl : UserControl
     private ComboBox _cmbQuality = null!;
     private ComboBox _cmbSort = null!;
     private Label _lblCount = null!;
+    private DateTime _lastRerollUtc = DateTime.MinValue;
 
     public event Action<int, string>? WeaponAssignedToSlot;
 
@@ -509,11 +510,11 @@ public class WeaponManagerControl : UserControl
 
         var lblAssign = new Label
         {
-            Text = "Gán Slot:",
+            Text = "Gán:",
             Font = new Font("Segoe UI", 7.5f, FontStyle.Regular),
             ForeColor = DarkTheme.TextMuted,
             Location = new Point(8, 43),
-            Size = new Size(52, 20),
+            Size = new Size(32, 20),
             TextAlign = ContentAlignment.MiddleLeft
         };
         card.Controls.Add(lblAssign);
@@ -527,8 +528,8 @@ public class WeaponManagerControl : UserControl
             var btnSlot = new CommandButton
             {
                 Text = $"S{slot}",
-                Location = new Point(62 + ((slot - 1) * 42), 42),
-                Size = new Size(38, 21),
+                Location = new Point(42 + ((slot - 1) * 31), 42),
+                Size = new Size(28, 21),
                 Font = new Font("Segoe UI", 7.5f, FontStyle.Bold)
             };
             DarkTheme.ApplyButtonStyle(btnSlot, isPrimary: false);
@@ -536,6 +537,28 @@ public class WeaponManagerControl : UserControl
             btnSlot.Click += (s, e) => WeaponAssignedToSlot?.Invoke(capturedSlot, capturedWeaponId);
             card.Controls.Add(btnSlot);
         }
+
+        var btnRollStat = new CommandButton
+        {
+            Text = "🎲 Chỉ số",
+            Location = new Point(138, 42),
+            Size = new Size(68, 21)
+        };
+        DarkTheme.ApplyButtonStyle(btnRollStat, isPrimary: false);
+        btnRollStat.Font = new Font("Segoe UI", 7.5f, FontStyle.Bold);
+        btnRollStat.Click += (s, e) => DispatchWeaponReroll(capturedWeaponId, "stat", "Roll chỉ số");
+        card.Controls.Add(btnRollStat);
+
+        var btnRollPassive = new CommandButton
+        {
+            Text = "🎲 Nội tại",
+            Location = new Point(210, 42),
+            Size = new Size(68, 21)
+        };
+        DarkTheme.ApplyButtonStyle(btnRollPassive, isPrimary: false);
+        btnRollPassive.Font = new Font("Segoe UI", 7.5f, FontStyle.Bold);
+        btnRollPassive.Click += (s, e) => DispatchWeaponReroll(capturedWeaponId, "passive", "Roll nội tại");
+        card.Controls.Add(btnRollPassive);
 
         var btnDelete = new CommandButton
         {
@@ -570,6 +593,31 @@ public class WeaponManagerControl : UserControl
         card.Controls.Add(btnDelete);
 
         return card;
+    }
+
+    private void DispatchWeaponReroll(string weaponId, string rollType, string displayAction)
+    {
+        if ((DateTime.UtcNow - _lastRerollUtc).TotalMilliseconds < 1000)
+            return;
+
+        var status = DiscordService.CheckDiscordStatus(_discordProcessName);
+        if (!status.IsAvailable)
+        {
+            _onStatusUpdate("🔴 Không tìm thấy Discord! Hãy mở Discord.", true);
+            return;
+        }
+
+        _lastRerollUtc = DateTime.UtcNow;
+        string commandText = $"owo w rr {weaponId} {rollType}";
+        bool sent = InputService.SendCommandToDiscord(commandText, status.WindowHandle);
+        if (sent)
+        {
+            _onStatusUpdate($"🎲 Đã gửi {displayAction}: {commandText}", false);
+        }
+        else
+        {
+            _onStatusUpdate($"🔴 Gửi lệnh {commandText} thất bại.", true);
+        }
     }
 
     protected override Point ScrollToControl(Control activeControl) => this.AutoScrollPosition;
