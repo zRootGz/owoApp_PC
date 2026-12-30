@@ -17,7 +17,14 @@ public class MainForm : Form
     [DllImport("user32.dll", SetLastError = true)]
     private static extern bool UnregisterHotKey(IntPtr hWnd, int id);
 
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern bool AddClipboardFormatListener(IntPtr hwnd);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern bool RemoveClipboardFormatListener(IntPtr hwnd);
+
     private const int WM_HOTKEY = 0x0312;
+    private const int WM_CLIPBOARDUPDATE = 0x031D;
     private const uint MOD_NONE = 0x0000;
     private const uint VK_F1 = 0x70;
     private const uint VK_F2 = 0x71;
@@ -25,13 +32,16 @@ public class MainForm : Form
     private const int HOTKEY_ID_F2 = 2;
 
     private readonly CommandConfig _config;
+    private readonly AppSettings _settings;
     private readonly CooldownManager _cooldownManager;
+    private readonly ClipboardMonitorService _clipboardMonitor;
     private readonly System.Windows.Forms.Timer _discordPollTimer;
 
     // Header controls
     private Panel _headerPanel = null!;
     private PictureBox _avatarBox = null!;
     private Label _titleLabel = null!;
+    private Button _btnClipboardToggle = null!;
     private Button _btnAudioToggle = null!;
     private Button _btnMiniMode = null!;
     private Button _btnResetAll = null!;
@@ -48,11 +58,13 @@ public class MainForm : Form
     private Panel _tabBarPanel = null!;
     private Button _btnTabStreamDeck = null!;
     private Button _btnTabTeamManager = null!;
+    private Button _btnTabWeaponManager = null!;
 
     // Content Panels
     private Panel _contentPanel = null!;
     private StreamDeckControl _streamDeckControl = null!;
     private TeamManagerControl _teamManagerControl = null!;
+    private WeaponManagerControl _weaponManagerControl = null!;
     private SyncConfirmationOverlay _syncOverlay = null!;
 
     // Status Bar controls
@@ -63,8 +75,10 @@ public class MainForm : Form
     public MainForm()
     {
         _config = ConfigService.LoadConfig();
+        _settings = SettingsService.Load();
         _cooldownManager = new CooldownManager();
         _cooldownManager.CooldownCompleted += OnCooldownCompleted;
+        _clipboardMonitor = new ClipboardMonitorService(_settings.ClipboardMonitorEnabled, UpdateStatus);
 
         _toolTip = new ToolTip
         {
@@ -190,11 +204,11 @@ public class MainForm : Form
         _btnResetAll = new Button
         {
             Text = "Reset All",
-            Font = DarkTheme.SmallButtonFont,
+            Font = new Font("Segoe UI", 8f, FontStyle.Regular),
             ForeColor = Color.White,
             BackColor = DarkTheme.DangerButton,
             FlatStyle = FlatStyle.Flat,
-            Size = new Size(76, 26),
+            Size = new Size(68, 26),
             Cursor = Cursors.Hand
         };
         _btnResetAll.FlatAppearance.BorderSize = 0;
@@ -232,9 +246,23 @@ public class MainForm : Form
         _btnAudioToggle.Click += OnAudioToggleClick;
         _toolTip.SetToolTip(_btnAudioToggle, "Âm thanh thông báo: Bật");
 
+        _btnClipboardToggle = new Button
+        {
+            Text = "📋",
+            Font = DarkTheme.SmallButtonFont,
+            FlatStyle = FlatStyle.Flat,
+            Size = new Size(26, 26),
+            Cursor = Cursors.Hand
+        };
+        _btnClipboardToggle.FlatAppearance.BorderSize = 0;
+        _btnClipboardToggle.FlatAppearance.MouseOverBackColor = DarkTheme.StandardButtonHover;
+        _btnClipboardToggle.Click += OnClipboardToggleClick;
+        UpdateClipboardToggleVisuals();
+
         _headerPanel.Controls.Add(_avatarBox);
         _headerPanel.Controls.Add(_titleLabel);
         _headerPanel.Controls.Add(_btnResetAll);
+        _headerPanel.Controls.Add(_btnClipboardToggle);
         _headerPanel.Controls.Add(_btnAudioToggle);
         _headerPanel.Controls.Add(_btnMiniMode);
         _headerPanel.Controls.Add(_btnMinimize);
@@ -253,10 +281,11 @@ public class MainForm : Form
         _btnMinimize.Location = new Point(right - 58, 6);
         _btnMiniMode.Location = new Point(right - 86, 6);
         _btnAudioToggle.Location = new Point(right - 114, 6);
-        _btnResetAll.Location = new Point(right - 196, 6);
+        _btnClipboardToggle.Location = new Point(right - 142, 6);
+        _btnResetAll.Location = new Point(right - 214, 6);
         _avatarBox.Location = new Point(10, 7);
         _titleLabel.Location = new Point(38, 6);
-        int titleRight = _isMiniMode ? (right - 120) : (right - 202);
+        int titleRight = _isMiniMode ? (right - 148) : (right - 220);
         _titleLabel.Size = new Size(Math.Max(50, titleRight - 38), 26);
     }
 
@@ -270,35 +299,53 @@ public class MainForm : Form
             Padding = new Padding(12, 3, 12, 3)
         };
 
-        int tabW = (ClientSize.Width - 30) / 2; // ~165px
+        const int pad = 12;
+        const int gap = 4;
+        int tabW = (ClientSize.Width - (pad * 2) - (gap * 2)) / 3; // ~109px
 
         _btnTabStreamDeck = new Button
         {
             Text = "🎮 Lệnh Nhanh",
-            Location = new Point(12, 3),
+            Location = new Point(pad, 3),
             Size = new Size(tabW, 28)
         };
         DarkTheme.ApplyTabButtonStyle(_btnTabStreamDeck, isActive: true);
-        _btnTabStreamDeck.Click += (s, e) => SwitchTab(isStreamDeck: true);
+        _btnTabStreamDeck.Font = new Font("Segoe UI", 8.5f, FontStyle.Bold);
+        _btnTabStreamDeck.Click += (s, e) => SwitchTab(0);
 
         _btnTabTeamManager = new Button
         {
-            Text = "👥 Quản lý Team",
-            Location = new Point(12 + tabW + 6, 3),
+            Text = "👥 Team",
+            Location = new Point(pad + tabW + gap, 3),
             Size = new Size(tabW, 28)
         };
         DarkTheme.ApplyTabButtonStyle(_btnTabTeamManager, isActive: false);
-        _btnTabTeamManager.Click += (s, e) => SwitchTab(isStreamDeck: false);
+        _btnTabTeamManager.Font = new Font("Segoe UI", 8.5f, FontStyle.Bold);
+        _btnTabTeamManager.Click += (s, e) => SwitchTab(1);
+
+        _btnTabWeaponManager = new Button
+        {
+            Text = "⚔️ Vũ Khí",
+            Location = new Point(pad + ((tabW + gap) * 2), 3),
+            Size = new Size(tabW, 28)
+        };
+        DarkTheme.ApplyTabButtonStyle(_btnTabWeaponManager, isActive: false);
+        _btnTabWeaponManager.Font = new Font("Segoe UI", 8.5f, FontStyle.Bold);
+        _btnTabWeaponManager.Click += (s, e) => SwitchTab(2);
 
         _tabBarPanel.Controls.Add(_btnTabStreamDeck);
         _tabBarPanel.Controls.Add(_btnTabTeamManager);
+        _tabBarPanel.Controls.Add(_btnTabWeaponManager);
 
         _tabBarPanel.Resize += (s, e) =>
         {
-            int w = (_tabBarPanel.ClientSize.Width - 30) / 2;
+            int w = (_tabBarPanel.ClientSize.Width - (pad * 2) - (gap * 2)) / 3;
+            _btnTabStreamDeck.Location = new Point(pad, 3);
             _btnTabStreamDeck.Width = w;
-            _btnTabTeamManager.Left = 12 + w + 6;
+            _btnTabTeamManager.Location = new Point(pad + w + gap, 3);
             _btnTabTeamManager.Width = w;
+            _btnTabWeaponManager.Location = new Point(pad + ((w + gap) * 2), 3);
+            _btnTabWeaponManager.Width = w;
         };
 
         Controls.Add(_tabBarPanel);
@@ -375,12 +422,25 @@ public class MainForm : Form
             Visible = false
         };
 
+        _weaponManagerControl = new WeaponManagerControl(_cooldownManager, UpdateStatus, _config.DiscordProcessName)
+        {
+            Visible = false
+        };
+        _weaponManagerControl.WeaponAssignedToSlot += OnWeaponAssignedToSlot;
+
         _contentPanel.Controls.Add(_syncOverlay);
         _contentPanel.Controls.Add(_streamDeckControl);
         _contentPanel.Controls.Add(_teamManagerControl);
+        _contentPanel.Controls.Add(_weaponManagerControl);
 
         Controls.Add(_contentPanel);
         _contentPanel.BringToFront();
+    }
+
+    private void OnWeaponAssignedToSlot(int slotNumber, string weaponId)
+    {
+        _teamManagerControl.AssignWeaponToSlot(slotNumber, weaponId);
+        UpdateStatus($"⚔️ Đã gán vũ khí #{weaponId} vào Slot {slotNumber} (Quản lý Team).", false);
     }
 
     private void OnBattleExecuted()
@@ -393,23 +453,47 @@ public class MainForm : Form
         }
     }
 
-    private void SwitchTab(bool isStreamDeck)
+    private void SwitchTab(int tabIndex)
     {
-        DarkTheme.ApplyTabButtonStyle(_btnTabStreamDeck, isActive: isStreamDeck);
-        DarkTheme.ApplyTabButtonStyle(_btnTabTeamManager, isActive: !isStreamDeck);
+        DarkTheme.ApplyTabButtonStyle(_btnTabStreamDeck, isActive: tabIndex == 0);
+        DarkTheme.ApplyTabButtonStyle(_btnTabTeamManager, isActive: tabIndex == 1);
+        DarkTheme.ApplyTabButtonStyle(_btnTabWeaponManager, isActive: tabIndex == 2);
 
-        if (isStreamDeck)
-        {
-            _streamDeckControl.Visible = true;
-            _teamManagerControl.Visible = false;
-            _streamDeckControl.BringToFront();
-        }
-        else
-        {
-            _teamManagerControl.Visible = true;
-            _streamDeckControl.Visible = false;
-            _teamManagerControl.BringToFront();
-        }
+        _btnTabStreamDeck.Font = new Font("Segoe UI", 8.5f, FontStyle.Bold);
+        _btnTabTeamManager.Font = new Font("Segoe UI", 8.5f, FontStyle.Bold);
+        _btnTabWeaponManager.Font = new Font("Segoe UI", 8.5f, FontStyle.Bold);
+
+        _streamDeckControl.Visible = tabIndex == 0;
+        _teamManagerControl.Visible = tabIndex == 1;
+        _weaponManagerControl.Visible = tabIndex == 2;
+
+        if (tabIndex == 0) _streamDeckControl.BringToFront();
+        else if (tabIndex == 1) _teamManagerControl.BringToFront();
+        else _weaponManagerControl.BringToFront();
+    }
+
+    private void OnClipboardToggleClick(object? sender, EventArgs e)
+    {
+        _settings.ClipboardMonitorEnabled = !_settings.ClipboardMonitorEnabled;
+        _clipboardMonitor.IsEnabled = _settings.ClipboardMonitorEnabled;
+        SettingsService.Save(_settings);
+        UpdateClipboardToggleVisuals();
+
+        UpdateStatus(
+            _settings.ClipboardMonitorEnabled
+                ? "📋 Đã BẬT tự động đồng bộ Clipboard."
+                : "📋 Đã TẮT tự động đồng bộ Clipboard.",
+            false);
+    }
+
+    private void UpdateClipboardToggleVisuals()
+    {
+        bool enabled = _settings.ClipboardMonitorEnabled;
+        _btnClipboardToggle.ForeColor = enabled ? DarkTheme.StatusOnline : DarkTheme.TextMuted;
+        _btnClipboardToggle.BackColor = enabled ? DarkTheme.GroupBackground : Color.Transparent;
+        _toolTip.SetToolTip(
+            _btnClipboardToggle,
+            enabled ? "Tự động đồng bộ Clipboard: Bật" : "Tự động đồng bộ Clipboard: Tắt");
     }
 
     private void OnResetAllClick(object? sender, EventArgs e)
@@ -434,7 +518,7 @@ public class MainForm : Form
         if (_isMiniMode)
         {
             _normalSize = Size;
-            SwitchTab(true);
+            SwitchTab(0);
             _tabBarPanel.Visible = false;
             _statusPanel.Visible = false;
             _btnResetAll.Visible = false;
@@ -493,10 +577,27 @@ public class MainForm : Form
         {
             System.Diagnostics.Debug.WriteLine($"Failed to register global hotkeys: {ex.Message}");
         }
+
+        try
+        {
+            AddClipboardFormatListener(Handle);
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"Failed to register clipboard listener: {ex.Message}");
+        }
     }
 
     protected override void OnFormClosed(FormClosedEventArgs e)
     {
+        try
+        {
+            RemoveClipboardFormatListener(Handle);
+        }
+        catch
+        {
+        }
+
         try
         {
             UnregisterHotKey(Handle, HOTKEY_ID_F1);
@@ -521,6 +622,10 @@ public class MainForm : Form
             {
                 _ = _streamDeckControl.TriggerCommandById("pray");
             }
+        }
+        else if (m.Msg == WM_CLIPBOARDUPDATE)
+        {
+            _clipboardMonitor.OnClipboardUpdate();
         }
         base.WndProc(ref m);
     }
@@ -567,6 +672,7 @@ public class MainForm : Form
         {
             _discordPollTimer.Stop();
             _discordPollTimer.Dispose();
+            _clipboardMonitor.Dispose();
         }
         base.Dispose(disposing);
     }

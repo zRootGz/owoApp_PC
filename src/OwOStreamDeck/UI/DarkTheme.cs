@@ -115,6 +115,21 @@ public static class DarkTheme
         }
     }
 
+    public static Color GetRarityColor(string? rarity)
+    {
+        return (rarity?.Trim().ToLowerInvariant()) switch
+        {
+            "fabled" => Color.FromArgb(244, 114, 182),     // Vibrant Pink
+            "legendary" => Color.FromArgb(250, 204, 21),   // Gold
+            "mythic" => Color.FromArgb(192, 132, 252),     // Vivid Purple
+            "epic" => Color.FromArgb(129, 140, 248),       // Indigo / Blurple Light
+            "rare" => Color.FromArgb(56, 189, 248),        // Sky Blue
+            "uncommon" => Color.FromArgb(74, 222, 128),    // Emerald Green
+            "common" => Color.FromArgb(181, 186, 193),     // Light Gray
+            _ => TextMuted
+        };
+    }
+
     [System.Runtime.InteropServices.DllImport("uxtheme.dll", ExactSpelling = true, CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
     public static extern int SetWindowTheme(IntPtr hWnd, string pszSubAppName, string? pszSubIdList);
 

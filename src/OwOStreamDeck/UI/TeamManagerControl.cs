@@ -590,6 +590,27 @@ public class TeamManagerControl : UserControl
         _onStatusUpdate("📥 Đã tự động điền đội hình hiện tại vào 3 Slot!", false);
     }
 
+    /// <summary>
+    /// Locally populates the target battle slot's weapon ComboBox from Weapon Manager (FR-020).
+    /// Does not dispatch any Discord command; user reviews, saves presets, or deploys from Team Manager.
+    /// </summary>
+    public void AssignWeaponToSlot(int slotNumber, string weaponId)
+    {
+        if (string.IsNullOrWhiteSpace(weaponId)) return;
+
+        ComboBox? targetCombo = slotNumber switch
+        {
+            1 => _cmbWeapon1,
+            2 => _cmbWeapon2,
+            3 => _cmbWeapon3,
+            _ => null
+        };
+
+        if (targetCombo == null) return;
+
+        SetWeaponComboValue(targetCombo, weaponId);
+    }
+
     private static void SetWeaponComboValue(ComboBox cmb, string? weaponId)
     {
         if (string.IsNullOrWhiteSpace(weaponId))

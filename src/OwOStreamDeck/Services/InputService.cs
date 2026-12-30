@@ -16,6 +16,9 @@ public class InputService
 
         try
         {
+            // Notify clipboard monitor before writing command text so self-dispatched commands are ignored
+            ClipboardMonitorService.NotifySelfDispatched(commandText);
+
             // Set clipboard text safely with retry (handles occasional clipboard lock by other processes)
             bool clipboardSet = false;
             for (int i = 0; i < 5; i++)
