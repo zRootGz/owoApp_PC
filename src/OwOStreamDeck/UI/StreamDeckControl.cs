@@ -11,6 +11,7 @@ public class StreamDeckControl : UserControl
     private readonly CooldownManager _cooldownManager;
     private readonly Action<string, bool> _onStatusUpdate;
     private readonly Func<string, string, Task<SyncActionResult>> _showSyncConfirmation;
+    private readonly Dictionary<string, string> _selectedGroupBets = new(StringComparer.OrdinalIgnoreCase);
     private NonJumpingPanel _scrollPanel = null!;
     private FlowLayoutPanel _bodyFlow = null!;
     private Panel _miniContainer = null!;
@@ -202,7 +203,117 @@ public class StreamDeckControl : UserControl
         int currentY = 32;
         int currentX = contentX;
         int colIndex = 0;
-        var groupButtons = new List<Button>();
+        var collapsibleControls = new List<Control>();
+
+        // Render interactive bet denomination selector if group defines bet_amounts (e.g. Minigames)
+        if (group.BetAmounts != null && group.BetAmounts.Count > 0)
+        {
+            string defaultBet = group.BetAmounts.FirstOrDefault(b => b == "1000") ?? group.BetAmounts[0];
+            _selectedGroupBets[group.Id] = defaultBet;
+
+            var betHeaderLabel = new Label
+            {
+                Text = $"💰 Mức cược: {FormatBetLabel(defaultBet)}",
+                Font = new Font("Segoe UI", 8f, FontStyle.Bold),
+                ForeColor = DarkTheme.TextHeader,
+                Location = new Point(contentX, currentY),
+                Size = new Size(contentWidth, 18),
+                TextAlign = ContentAlignment.MiddleLeft
+            };
+            card.Controls.Add(betHeaderLabel);
+            collapsibleControls.Add(betHeaderLabel);
+            currentY += 20;
+
+            const int chipCols = 4;
+            const int chipGap = 4;
+            const int chipH = 24;
+            int chipW = (contentWidth - ((chipCols - 1) * chipGap)) / chipCols; // 73px
+            int chipX = contentX;
+            int chipCol = 0;
+            var betChips = new List<(CommandButton Btn, string Value)>();
+
+            Action refreshBetChips = () =>
+            {
+                string currentBet = _selectedGroupBets[group.Id];
+                bool isAllSelected = currentBet.Equals("all", StringComparison.OrdinalIgnoreCase);
+                betHeaderLabel.Text = $"💰 Mức cược: {FormatBetLabel(currentBet)}";
+                betHeaderLabel.ForeColor = isAllSelected ? DarkTheme.StatusOffline : DarkTheme.TextHeader;
+
+                foreach (var (chipBtn, val) in betChips)
+                {
+                    bool isSelected = val.Equals(currentBet, StringComparison.OrdinalIgnoreCase);
+                    bool isAllChip = val.Equals("all", StringComparison.OrdinalIgnoreCase);
+
+                    chipBtn.FlatStyle = FlatStyle.Flat;
+                    chipBtn.FlatAppearance.BorderSize = 0;
+
+                    if (isSelected && isAllChip)
+                    {
+                        chipBtn.BackColor = DarkTheme.DangerButton;
+                        chipBtn.ForeColor = DarkTheme.TextPrimary;
+                        chipBtn.FlatAppearance.MouseOverBackColor = DarkTheme.DangerButtonHover;
+                        chipBtn.FlatAppearance.MouseDownBackColor = DarkTheme.DangerButton;
+                    }
+                    else if (isSelected)
+                    {
+                        chipBtn.BackColor = DarkTheme.PrimaryButton;
+                        chipBtn.ForeColor = DarkTheme.TextPrimary;
+                        chipBtn.FlatAppearance.MouseOverBackColor = DarkTheme.PrimaryButtonHover;
+                        chipBtn.FlatAppearance.MouseDownBackColor = DarkTheme.PrimaryButton;
+                    }
+                    else
+                    {
+                        chipBtn.BackColor = DarkTheme.InputBackground;
+                        chipBtn.ForeColor = isAllChip ? DarkTheme.StatusOffline : DarkTheme.TextMuted;
+                        chipBtn.FlatAppearance.MouseOverBackColor = DarkTheme.StandardButtonHover;
+                        chipBtn.FlatAppearance.MouseDownBackColor = DarkTheme.StandardButton;
+                    }
+                }
+            };
+
+            foreach (var betValue in group.BetAmounts)
+            {
+                string capturedBet = betValue;
+                var chipBtn = new CommandButton
+                {
+                    Text = FormatBetLabel(capturedBet),
+                    Location = new Point(chipX, currentY),
+                    Size = new Size(chipW, chipH),
+                    Font = new Font("Segoe UI", 8f, FontStyle.Bold),
+                    Cursor = Cursors.Hand
+                };
+                chipBtn.Click += (s, e) =>
+                {
+                    _selectedGroupBets[group.Id] = capturedBet;
+                    refreshBetChips();
+                    _onStatusUpdate($"🎲 Mức cược Minigames: {FormatBetLabel(capturedBet)}", false);
+                };
+
+                card.Controls.Add(chipBtn);
+                collapsibleControls.Add(chipBtn);
+                betChips.Add((chipBtn, capturedBet));
+
+                chipCol++;
+                if (chipCol >= chipCols)
+                {
+                    currentY += chipH + chipGap;
+                    chipX = contentX;
+                    chipCol = 0;
+                }
+                else
+                {
+                    chipX += chipW + chipGap;
+                }
+            }
+
+            if (chipCol > 0)
+            {
+                currentY += chipH + chipGap;
+            }
+
+            refreshBetChips();
+            currentY += 4;
+        }
 
         foreach (var cmd in group.Commands)
         {
@@ -238,10 +349,11 @@ public class StreamDeckControl : UserControl
             };
 
             DarkTheme.ApplyButtonStyle(btn, cmd.IsPrimary, isCooldown: false);
-            btn.Click += async (s, e) => await OnCommandButtonClick(cmd);
+            string capturedGroupId = group.Id;
+            btn.Click += async (s, e) => await OnCommandButtonClick(cmd, capturedGroupId);
             _cooldownManager.RegisterButton(btn, cmd);
             card.Controls.Add(btn);
-            groupButtons.Add(btn);
+            collapsibleControls.Add(btn);
 
             if (isFullWidth)
             {
@@ -279,7 +391,7 @@ public class StreamDeckControl : UserControl
         {
             isExpanded = false;
             btnToggle.Text = "▶";
-            foreach (var b in groupButtons) b.Visible = false;
+            foreach (var c in collapsibleControls) c.Visible = false;
             card.Height = 34;
         }
 
@@ -287,9 +399,9 @@ public class StreamDeckControl : UserControl
         {
             isExpanded = !isExpanded;
             btnToggle.Text = isExpanded ? "▼" : "▶";
-            foreach (var b in groupButtons)
+            foreach (var c in collapsibleControls)
             {
-                b.Visible = isExpanded;
+                c.Visible = isExpanded;
             }
             card.Height = isExpanded ? fullHeight : 34;
         };
@@ -300,7 +412,38 @@ public class StreamDeckControl : UserControl
         return card;
     }
 
-    private async Task OnCommandButtonClick(CommandItem cmd)
+    private static string FormatBetLabel(string bet)
+    {
+        if (bet.Equals("all", StringComparison.OrdinalIgnoreCase))
+            return "ALL";
+
+        if (long.TryParse(bet, out long amount))
+        {
+            if (amount >= 1_000_000 && amount % 1_000_000 == 0)
+                return $"{amount / 1_000_000}M";
+            if (amount >= 1_000 && amount % 1_000 == 0)
+                return $"{amount / 1_000}k";
+        }
+
+        return bet;
+    }
+
+    private string BuildEffectiveCommandText(CommandItem cmd, string? groupId, out string? activeBetLabel)
+    {
+        if (!string.IsNullOrEmpty(groupId) &&
+            _selectedGroupBets.TryGetValue(groupId, out var selectedBet) &&
+            !string.IsNullOrWhiteSpace(cmd.CommandText))
+        {
+            string baseCmd = cmd.CommandText.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries)[0];
+            activeBetLabel = FormatBetLabel(selectedBet);
+            return $"{baseCmd} {selectedBet}";
+        }
+
+        activeBetLabel = null;
+        return cmd.CommandText ?? string.Empty;
+    }
+
+    private async Task OnCommandButtonClick(CommandItem cmd, string? groupId = null)
     {
         var status = DiscordService.CheckDiscordStatus(_config.DiscordProcessName);
         if (!status.IsAvailable)
@@ -335,7 +478,10 @@ public class StreamDeckControl : UserControl
             }
         }
 
-        _onStatusUpdate($"⏳ Đang gửi {cmd.Label}...", false);
+        string effectiveCommandText = BuildEffectiveCommandText(cmd, groupId, out string? activeBetLabel);
+        string displayLabel = activeBetLabel != null ? $"{cmd.Label} ({activeBetLabel})" : cmd.Label;
+
+        _onStatusUpdate($"⏳ Đang gửi {displayLabel}...", false);
 
         await _cooldownManager.TriggerCommandAsync(cmd.Id, async (token) =>
         {
@@ -346,7 +492,7 @@ public class StreamDeckControl : UserControl
             }
             else
             {
-                success = InputService.SendCommandToDiscord(cmd.CommandText ?? string.Empty, status.WindowHandle);
+                success = InputService.SendCommandToDiscord(effectiveCommandText, status.WindowHandle);
             }
 
             if (success)
@@ -355,11 +501,11 @@ public class StreamDeckControl : UserControl
                 if (string.IsNullOrWhiteSpace(cmd.PreCheckCommand) &&
                     (cmd.CommandText == "owozoo" || cmd.CommandText == "owoinv" || cmd.CommandText == "owow" || cmd.CommandText == "owot" || cmd.CommandText == "owo team"))
                 {
-                    _onStatusUpdate($"🟢 Đã gửi {cmd.Label}! 💡 Mẹo: Nhấn Ctrl+C kết quả trên Discord để đồng bộ kho.", false);
+                    _onStatusUpdate($"🟢 Đã gửi {displayLabel}! 💡 Mẹo: Nhấn Ctrl+C kết quả trên Discord để đồng bộ kho.", false);
                 }
                 else
                 {
-                    _onStatusUpdate($"🟢 Đã gửi {cmd.Label} thành công!", false);
+                    _onStatusUpdate($"🟢 Đã gửi {displayLabel} thành công!", false);
                 }
 
                 // Battle count hook (FR-013, US4)
@@ -370,7 +516,7 @@ public class StreamDeckControl : UserControl
             }
             else
             {
-                _onStatusUpdate($"🔴 Thao tác gửi {cmd.Label} bị gián đoạn.", true);
+                _onStatusUpdate($"🔴 Thao tác gửi {displayLabel} bị gián đoạn.", true);
             }
 
             return success;

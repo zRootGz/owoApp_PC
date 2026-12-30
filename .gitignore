@@ -20,6 +20,6 @@ Thumbs.db
 *.log
 
 # agent files
-.agent/
+.agents/
 .specify/
 specs/

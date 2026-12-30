@@ -62,11 +62,34 @@ public class ConfigService
                     }
 
                     // Check if Minigames group exists (US4)
-                    if (!config.Groups.Any(g => g.Id.Equals("minigames", StringComparison.OrdinalIgnoreCase) ||
-                                                g.Title.Contains("Minigames", StringComparison.OrdinalIgnoreCase)))
+                    var minigamesGroup = config.Groups.FirstOrDefault(g =>
+                        g.Id.Equals("minigames", StringComparison.OrdinalIgnoreCase) ||
+                        g.Title.Contains("Minigames", StringComparison.OrdinalIgnoreCase));
+                    if (minigamesGroup == null)
                     {
                         config.Groups.Add(CreateMinigamesGroup());
                         modified = true;
+                    }
+                    else
+                    {
+                        // Migrate default bet denominations & Bet All if missing
+                        if (minigamesGroup.BetAmounts == null || minigamesGroup.BetAmounts.Count == 0)
+                        {
+                            minigamesGroup.BetAmounts = CreateDefaultBetAmounts();
+                            modified = true;
+                        }
+
+                        // Migrate snail racing command from owosr -> owosg
+                        foreach (var cmd in minigamesGroup.Commands)
+                        {
+                            if (cmd.Id.Equals("mg_snail", StringComparison.OrdinalIgnoreCase) &&
+                                !string.IsNullOrWhiteSpace(cmd.CommandText) &&
+                                cmd.CommandText.StartsWith("owosr", StringComparison.OrdinalIgnoreCase))
+                            {
+                                cmd.CommandText = "owosg" + cmd.CommandText.Substring(5);
+                                modified = true;
+                            }
+                        }
                     }
 
                     // Check if Gems Combo group exists
@@ -205,6 +228,11 @@ public class ConfigService
         };
     }
 
+    public static List<string> CreateDefaultBetAmounts()
+    {
+        return new List<string> { "100", "1000", "5000", "10000", "50000", "100000", "250000", "all" };
+    }
+
     public static CommandGroup CreateMinigamesGroup()
     {
         return new CommandGroup
@@ -212,11 +240,12 @@ public class ConfigService
             Id = "minigames",
             Title = "🎲 Minigames",
             DisplayOrder = 5,
+            BetAmounts = CreateDefaultBetAmounts(),
             Commands = new List<CommandItem>
             {
                 new() { Id = "mg_mines", Label = "Mines", CommandText = "owomines 1000", CooldownSeconds = 15, IsPrimary = false },
                 new() { Id = "mg_highlow", Label = "Highlow", CommandText = "owohl 1000", CooldownSeconds = 15, IsPrimary = false },
-                new() { Id = "mg_snail", Label = "Đua Ốc Sên", CommandText = "owosr 1000", CooldownSeconds = 15, IsPrimary = false },
+                new() { Id = "mg_snail", Label = "Đua Ốc Sên", CommandText = "owosg 1000", CooldownSeconds = 15, IsPrimary = false },
                 new() { Id = "mg_coinflip", Label = "Coinflip", CommandText = "owocf 1000", CooldownSeconds = 15, IsPrimary = false },
                 new() { Id = "mg_slots", Label = "Slots", CommandText = "owos 1000", CooldownSeconds = 15, IsPrimary = false },
                 new() { Id = "mg_blackjack", Label = "Blackjack", CommandText = "owobj 1000", CooldownSeconds = 15, IsPrimary = false },

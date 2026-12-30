@@ -204,6 +204,16 @@
       "id": "minigames",
       "title": "🎲 Minigames",
       "display_order": 5,
+      "bet_amounts": [
+        "100",
+        "1000",
+        "5000",
+        "10000",
+        "50000",
+        "100000",
+        "250000",
+        "all"
+      ],
       "commands": [
         {
           "id": "mg_mines",
@@ -222,7 +232,7 @@
         {
           "id": "mg_snail",
           "label": "Đua Ốc Sên",
-          "command_text": "owosr 1000",
+          "command_text": "owosg 1000",
           "cooldown_seconds": 15,
           "is_primary": false
         },

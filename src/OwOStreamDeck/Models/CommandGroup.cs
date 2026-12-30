@@ -15,6 +15,10 @@ public class CommandGroup
 
     [JsonPropertyName("commands")]
     public List<CommandItem> Commands { get; set; } = new();
+
+    [JsonPropertyName("bet_amounts")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<string>? BetAmounts { get; set; }
 }
 
 public class CommandConfig
