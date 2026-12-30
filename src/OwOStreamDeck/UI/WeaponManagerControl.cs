@@ -432,7 +432,7 @@ public class WeaponManagerControl : UserControl
         var card = new Panel
         {
             Width = 320,
-            Height = 68,
+            Height = 108,
             BackColor = DarkTheme.GroupBackground,
             Margin = new Padding(0, 0, 0, 6)
         };
@@ -450,13 +450,13 @@ public class WeaponManagerControl : UserControl
             Text = rarityTag,
             Font = rarityFont,
             ForeColor = rarityColor,
-            Location = new Point(8, 4),
+            Location = new Point(8, 6),
             Size = new Size(rarityWidth, 18),
             TextAlign = ContentAlignment.MiddleLeft
         };
         card.Controls.Add(lblRarity);
 
-        int nameX = 8 + rarityWidth + 2;
+        int nameX = 8 + rarityWidth + 4;
         string qualityText = string.IsNullOrWhiteSpace(weapon.Quality) ? "—" : weapon.Quality;
 
         var lblQuality = new Label
@@ -464,7 +464,7 @@ public class WeaponManagerControl : UserControl
             Text = qualityText,
             Font = new Font("Segoe UI", 8.5f, FontStyle.Bold),
             ForeColor = weapon.QualityValue >= 90 ? DarkTheme.StatusWarning : DarkTheme.TextHeader,
-            Location = new Point(254, 4),
+            Location = new Point(254, 6),
             Size = new Size(58, 18),
             TextAlign = ContentAlignment.MiddleRight
         };
@@ -475,7 +475,7 @@ public class WeaponManagerControl : UserControl
             Text = weapon.Name,
             Font = new Font("Segoe UI", 8.5f, FontStyle.Bold),
             ForeColor = DarkTheme.TextPrimary,
-            Location = new Point(nameX, 4),
+            Location = new Point(nameX, 6),
             Size = new Size(Math.Max(60, 250 - nameX), 18),
             AutoEllipsis = true,
             TextAlign = ContentAlignment.MiddleLeft
@@ -487,7 +487,7 @@ public class WeaponManagerControl : UserControl
             Text = $"#{weapon.Id}",
             Font = new Font("Consolas", 8.5f, FontStyle.Bold),
             ForeColor = DarkTheme.TextMuted,
-            Location = new Point(8, 23),
+            Location = new Point(8, 25),
             Size = new Size(92, 16),
             TextAlign = ContentAlignment.MiddleLeft
         };
@@ -500,7 +500,7 @@ public class WeaponManagerControl : UserControl
                 Text = $"🟢 {equippedLabel}",
                 Font = new Font("Segoe UI", 8f, FontStyle.Bold),
                 ForeColor = DarkTheme.StatusOnline,
-                Location = new Point(102, 23),
+                Location = new Point(102, 25),
                 Size = new Size(210, 16),
                 AutoEllipsis = true,
                 TextAlign = ContentAlignment.MiddleRight
@@ -508,67 +508,38 @@ public class WeaponManagerControl : UserControl
             card.Controls.Add(lblEquipped);
         }
 
-        var lblAssign = new Label
-        {
-            Text = "Gán:",
-            Font = new Font("Segoe UI", 7.5f, FontStyle.Regular),
-            ForeColor = DarkTheme.TextMuted,
-            Location = new Point(8, 43),
-            Size = new Size(32, 20),
-            TextAlign = ContentAlignment.MiddleLeft
-        };
-        card.Controls.Add(lblAssign);
-
         string capturedWeaponId = weapon.Id;
         string capturedWeaponName = weapon.Name;
 
+        // Row 3: Team Slot Assignment (flush 8..274) + Delete (278..312), 26px height for crisp Vietnamese diacritics
         for (int slot = 1; slot <= 3; slot++)
         {
             int capturedSlot = slot;
             var btnSlot = new CommandButton
             {
-                Text = $"S{slot}",
-                Location = new Point(42 + ((slot - 1) * 31), 42),
-                Size = new Size(28, 21),
-                Font = new Font("Segoe UI", 7.5f, FontStyle.Bold)
+                Text = $"Gán Slot {slot}",
+                Location = new Point(8 + ((slot - 1) * 90), 46),
+                Size = new Size(86, 26),
+                Padding = Padding.Empty,
+                TextAlign = ContentAlignment.MiddleCenter
             };
             DarkTheme.ApplyButtonStyle(btnSlot, isPrimary: false);
-            btnSlot.Font = new Font("Segoe UI", 7.5f, FontStyle.Bold);
+            btnSlot.Font = new Font("Segoe UI", 8f, FontStyle.Bold);
             btnSlot.Click += (s, e) => WeaponAssignedToSlot?.Invoke(capturedSlot, capturedWeaponId);
             card.Controls.Add(btnSlot);
         }
 
-        var btnRollStat = new CommandButton
-        {
-            Text = "🎲 Chỉ số",
-            Location = new Point(138, 42),
-            Size = new Size(68, 21)
-        };
-        DarkTheme.ApplyButtonStyle(btnRollStat, isPrimary: false);
-        btnRollStat.Font = new Font("Segoe UI", 7.5f, FontStyle.Bold);
-        btnRollStat.Click += (s, e) => DispatchWeaponReroll(capturedWeaponId, "stat", "Roll chỉ số");
-        card.Controls.Add(btnRollStat);
-
-        var btnRollPassive = new CommandButton
-        {
-            Text = "🎲 Nội tại",
-            Location = new Point(210, 42),
-            Size = new Size(68, 21)
-        };
-        DarkTheme.ApplyButtonStyle(btnRollPassive, isPrimary: false);
-        btnRollPassive.Font = new Font("Segoe UI", 7.5f, FontStyle.Bold);
-        btnRollPassive.Click += (s, e) => DispatchWeaponReroll(capturedWeaponId, "passive", "Roll nội tại");
-        card.Controls.Add(btnRollPassive);
-
         var btnDelete = new CommandButton
         {
             Text = "✕",
-            Location = new Point(284, 42),
-            Size = new Size(28, 21),
+            Location = new Point(278, 46),
+            Size = new Size(34, 26),
+            Padding = Padding.Empty,
+            TextAlign = ContentAlignment.MiddleCenter,
             FlatStyle = FlatStyle.Flat,
             BackColor = DarkTheme.InputBackground,
             ForeColor = DarkTheme.TextMuted,
-            Font = new Font("Segoe UI", 7.5f, FontStyle.Bold),
+            Font = new Font("Segoe UI", 8.5f, FontStyle.Bold),
             Cursor = Cursors.Hand
         };
         btnDelete.FlatAppearance.BorderSize = 0;
@@ -591,6 +562,33 @@ public class WeaponManagerControl : UserControl
             }
         };
         card.Controls.Add(btnDelete);
+
+        // Row 4: Reroll Stat & Reroll Passive (full-width balanced pair, 26px height)
+        var btnRollStat = new CommandButton
+        {
+            Text = "🎲 Roll Chỉ Số",
+            Location = new Point(8, 76),
+            Size = new Size(150, 26),
+            Padding = Padding.Empty,
+            TextAlign = ContentAlignment.MiddleCenter
+        };
+        DarkTheme.ApplyButtonStyle(btnRollStat, isPrimary: false);
+        btnRollStat.Font = new Font("Segoe UI", 8f, FontStyle.Bold);
+        btnRollStat.Click += (s, e) => DispatchWeaponReroll(capturedWeaponId, "stat", "Roll chỉ số");
+        card.Controls.Add(btnRollStat);
+
+        var btnRollPassive = new CommandButton
+        {
+            Text = "🎲 Roll Nội Tại",
+            Location = new Point(162, 76),
+            Size = new Size(150, 26),
+            Padding = Padding.Empty,
+            TextAlign = ContentAlignment.MiddleCenter
+        };
+        DarkTheme.ApplyButtonStyle(btnRollPassive, isPrimary: false);
+        btnRollPassive.Font = new Font("Segoe UI", 8f, FontStyle.Bold);
+        btnRollPassive.Click += (s, e) => DispatchWeaponReroll(capturedWeaponId, "passive", "Roll nội tại");
+        card.Controls.Add(btnRollPassive);
 
         return card;
     }
